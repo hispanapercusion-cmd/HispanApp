@@ -10,6 +10,12 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   pasos numerados y sin jerga. Pide capturas cuando haga falta guiarle por una web.
 - Flujo: cambios en la rama `claude/hispanapp-funcionalidades-h86184` → pull request → **él pulsa Merge**.
   Nunca subir directo a `main`. Si el PR anterior ya está fusionado, recrear la rama desde `origin/main`.
+- **Versión de prueba (desde el 6/12/2026, ya hay compradores)**: cada push a la rama de trabajo se publica solo en una
+  copia de prueba de Cloudflare (Worker `hispanapp`, Workers Builds conectado al repo; config en `wrangler.jsonc`). La
+  dirección sale en el comentario del bot de Cloudflare en el PR (alias de la rama en `*.workers.dev`). Ahí la app muestra
+  la franja «VERSIÓN DE PRUEBA» y **no envía** registros, opiniones ni estadísticas a Firebase (`src/services/testSite.ts`:
+  todo lo que no sea `hispanapp.hispanapercusion.com`). Polar y los códigos de alumno sí funcionan. Flujo: cambio → Jordan
+  lo prueba en la dirección de prueba → da el OK → recién entonces se fusiona el PR y llega a la app real.
 - Antes de cada PR: `npm run lint`, `npm run build` y probar en Chromium (Playwright) con vista móvil
   (390×844, táctil) y portátil (1366×768).
 

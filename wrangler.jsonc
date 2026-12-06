@@ -1,0 +1,11 @@
+// Copia de prueba de HispanApp en Cloudflare (Workers Builds, conectado a este repositorio).
+// Cada rama que no es main se publica en una dirección de prueba propia; main es solo una copia.
+// La app oficial sigue publicándose en GitHub Pages (.github/workflows/deploy.yml).
+{
+  "name": "hispanapp",
+  "compatibility_date": "2026-11-01",
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./dist" },
+  "workers_dev": true,
+  "preview_urls": true
+}
