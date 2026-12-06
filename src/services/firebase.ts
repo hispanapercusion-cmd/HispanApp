@@ -1,6 +1,8 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
+import { isTestSite } from './testSite';
+
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || ['AIzaSyDPNj_', 'EdwnPHr2CdWTHqeOpmwcGwT9LSVU'].join(''),
   authDomain: "hispanapp.firebaseapp.com",
@@ -63,6 +65,8 @@ function removePending(pendingId: string) {
 }
 
 async function sendLead(data: LeadData, createdAt: string) {
+  // Versión de prueba: no ensuciar la base de datos real
+  if (isTestSite) return { id: 'prueba' };
   return addDoc(collection(db, 'leads'), {
     name: data.name || '',
     email: data.email || '',
@@ -144,6 +148,7 @@ export interface FeedbackData {
 
 /** Guarda una opinión del alumno en la colección "opiniones" de Firestore */
 export async function saveFeedback(data: FeedbackData) {
+  if (isTestSite) return { id: 'prueba' };
   return addDoc(collection(db, 'opiniones'), {
     type: data.type,
     rating: Math.max(0, Math.min(5, Math.round(data.rating))),
