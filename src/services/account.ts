@@ -16,9 +16,8 @@ import { L, getLang } from '../i18n';
 import { clearPractice, mergeOwnDays, setOtherDays, type Days } from './practice';
 import type { UserFlamencoLevel, UserFlamencoRole, UserProfile } from '../types';
 
-// Mientras se prueba, las cuentas solo se ven en la versión de prueba. Cuando Jordan dé el OK (y las reglas y la política de
-// privacidad estén publicadas), poner ACCOUNTS_LIVE en true.
-const ACCOUNTS_LIVE = false;
+// Publicadas con el OK de Jordan (22/12/2026). En false, las cuentas solo se ven en la versión de prueba.
+const ACCOUNTS_LIVE = true;
 export const ACCOUNTS_ENABLED: boolean = ACCOUNTS_LIVE || isTestSite || import.meta.env.DEV;
 
 /** Versión del aviso que se acepta al crear la cuenta */

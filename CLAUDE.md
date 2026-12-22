@@ -171,8 +171,8 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   (solo si la racha es ≥ 1); el contador completo está en Menú → «Mi racha». Los controles de sonido (Cuenta previa,
   Palmas, Metrónomo, Cuenta, tipo de palmas) están plegados en «⚙️ Ajustes de sonido» (se despliegan despacio, ~0,55 s, con alto animado `grid-rows 0fr→1fr`; el menú ☰ también entra suave y sus opciones aparecen escalonadas) y se quitó el selector desplegable
   de ritmos (repetía los botones I–VIII).
-- **Cuentas de alumno** (opcionales; `src/services/account.ts`, `AccountModal.tsx`): Google o email + contraseña (Firebase Authentication). Solo visibles en la
-  versión de prueba mientras `ACCOUNTS_LIVE` sea `false`. Ficha en `alumnos/{uid}` (la versión de prueba usa `alumnos_prueba`): perfil, clave PRO y
+- **Cuentas de alumno** (opcionales; `src/services/account.ts`, `AccountModal.tsx`): Google o email + contraseña (Firebase Authentication). Activadas para todos
+  con el OK de Jordan (`ACCOUNTS_LIVE = true`, 22/12/2026; llegan a la app real al fusionar el PR #70). Ficha en `alumnos/{uid}` (la versión de prueba usa `alumnos_prueba`): perfil, clave PRO y
   `devices.{idDispositivo}.{día}: segundos`. Cada dispositivo guarda solo SUS segundos (`hispanapp_practice`) y el total es la suma; los de los demás se
   copian en `hispanapp_practice_others`: así no se pisan ni se cuentan dos veces. Se guarda al parar, al salir de la app y cada 5 min (mínimo 30 s entre
   guardados). La clave PRO de la cuenta se comprueba de verdad al activarla en otro dispositivo. Al cerrar sesión se quita de aquí la práctica (está en la
@@ -356,7 +356,7 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [x] Recordar la última sesión y racha de práctica (11/11/2026).
 - [ ] Confirmar con Jordan el tiempo de referencia del metrónomo de Fandangos/Sevillanas (ritmo V).
 - [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
-- [ ] **Cuentas de alumno, paso 1 (hecho, en prueba; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; Google probado en su iPhone, funciona; falta su OK final. Para publicarlas: (1) activar Google y Email/contraseña en
+- [x] **Cuentas de alumno, paso 1 (hecho; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; Google probado en su iPhone, funciona, y dio el OK. Falta probar Google dentro de la app **guardada** en la pantalla de inicio del iPhone. Lo que hizo falta: (1) activar Google y Email/contraseña en
   Firebase Authentication y añadir los dominios autorizados; (2) publicar `firestore.rules`; (3) OK de Jordan con Google en su iPhone (la ventana de Google
   no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Después: paso 2 (práctica por ritmo y «Mi progreso», con aviso de
   privacidad), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
