@@ -1,3 +1,4 @@
+import type { Mix, MixLayer } from '../services/mix';
 import { AudioSourceMode, PalmaTone, RhythmDefinition } from '../types';
 import { AGUDA_LENGTHS, PALMAS_URL, SAMPLE_RATE, SORDA_LENGTHS } from './palmasIndex';
 import { CAJON_BANKS, CAJON_SAMPLE_RATE } from './cajonIndex';
@@ -196,6 +197,31 @@ export class FlamencoAudioEngine {
       this.masterIn = pre;
     }
     return this.masterIn;
+  }
+
+  // Volumen de cada capa: palmas, cajón y metrónomo pasan por su propio control antes del limitador.
+  // (la cuenta previa va directa a la salida: siempre se oye igual)
+  private mix: Mix = { palmas: 100, cajon: 100, metronome: 100 };
+  private buses: Partial<Record<MixLayer, GainNode>> = {};
+  // El oído no percibe el volumen en línea recta: al cuadrado, el 50 % suena a «la mitad»
+  private mixGain(layer: MixLayer): number {
+    return (this.mix[layer] / 100) ** 2;
+  }
+  private bus(layer: MixLayer): AudioNode {
+    let node = this.buses[layer];
+    if (!node) {
+      node = (this.ctx as AudioContext).createGain();
+      node.gain.value = this.mixGain(layer);
+      node.connect(this.out());
+      this.buses[layer] = node;
+    }
+    return node;
+  }
+  /** Volumen de una capa, de 0 a 100 (100 = mezcla original). Cambia suave, sin clics, también mientras suena. */
+  public setLayerVolume(layer: MixLayer, value: number) {
+    this.mix[layer] = value;
+    const node = this.buses[layer];
+    if (node && this.ctx) node.gain.setTargetAtTime(this.mixGain(layer), this.ctx.currentTime, 0.02);
   }
 
   public init() {
@@ -618,7 +644,7 @@ export class FlamencoAudioEngine {
     gain.gain.linearRampToValueAtTime(peak, t + 0.002);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
     osc.connect(gain);
-    gain.connect(this.out());
+    gain.connect(this.bus('metronome'));
     osc.start(t);
     osc.stop(t + len + 0.02);
   }
@@ -693,7 +719,7 @@ export class FlamencoAudioEngine {
     gainNode.gain.setValueAtTime(volume, scheduleTime);
 
     source.connect(gainNode);
-    gainNode.connect(this.out());
+    gainNode.connect(this.bus('palmas'));
     source.start(scheduleTime);
   }
 
@@ -759,7 +785,7 @@ export class FlamencoAudioEngine {
       const when = Math.max(time + k * subDur, this.ctx.currentTime);
       gainNode.gain.setValueAtTime(0.95, when);
       source.connect(gainNode);
-      gainNode.connect(this.out());
+      gainNode.connect(this.bus('cajon'));
       source.start(when);
     }
   }
@@ -930,7 +956,7 @@ export class FlamencoAudioEngine {
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(this.out());
+      gain.connect(this.bus('palmas'));
       src.start(time + offset);
       src.stop(time + offset + dur + 0.01);
     });

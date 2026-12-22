@@ -27,6 +27,8 @@ import { track } from './services/analytics';
 import { hasValidConsent, onConsentChange, saveConsent, CONSENT_VERSION } from './services/consent';
 import { CountMode, PalmaTone, TrainerConfig, ViewMode, UserProfile } from './types';
 import { APP_CONFIG, methodUrl, isChristmasPromo } from './config';
+import { loadMix, saveMix, Mix, MixLayer } from './services/mix';
+import { VolumeMixer } from './components/VolumeMixer';
 import { verifyProCode, ProCheckResult } from './services/pro';
 import { Play, Pause, Lock, CheckCircle2, Maximize2, User, Menu, RotateCcw } from 'lucide-react';
 import { Hint } from './components/Hint';
@@ -228,6 +230,14 @@ export default function App() {
       return true;
     }
   });
+  // Volumen de cada capa (se recuerda)
+  const [mix, setMix] = useState<Mix>(loadMix);
+  const handleMixChange = (layer: MixLayer, value: number) => {
+    const next = { ...mix, [layer]: value };
+    setMix(next);
+    saveMix(next);
+    engineRef.current?.setLayerVolume(layer, value);
+  };
   const savePalmas = (on: boolean) => {
     try {
       localStorage.setItem('hispanapp_palmas', on ? 'on' : 'off');
@@ -490,6 +500,7 @@ export default function App() {
     engine.setMetronomeEnabled(metronomeOn);
     engine.setPalmasEnabled(palmasOn);
     engine.setCajonEnabled(cajonOn);
+    (Object.keys(mix) as MixLayer[]).forEach((layer) => engine.setLayerVolume(layer, mix[layer]));
 
     engine.setCallbacks(
       (step, cycle, sub) => {
@@ -1360,6 +1371,12 @@ export default function App() {
                 </button>
               </div>
             </div>
+              <VolumeMixer
+                mix={mix}
+                active={{ palmas: palmasOn, cajon: cajonActive, metronome: metronomeOn }}
+                onChange={handleMixChange}
+              />
+
               {/* Patrón de palmas (solo en los ritmos que tienen más de uno) */}
               {patternCount(PALMAS_METHOD[rhythmIndex]) > 1 && (
                 <div className="pt-3 space-y-2" data-testid="pattern-picker">

@@ -257,6 +257,9 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
 - **Limitador de salida** (24/11/2026, «clics en los graves» del Abandolaos): cuando coinciden palma acentuada + bajo del cajón + «tum» del metrónomo, la suma pasaba de 1 y el audio se
   recortaba (clic). Ahora todo el sonido sale por `out()` en `engine.ts`: un limitador suave (`tanh`, `WaveShaper`) que redondea los picos (máximo ~0,92) y casi no cambia nada por debajo de 0,5.
   Si se añade un sonido nuevo al motor, conectarlo a `this.out()` y no a `ctx.destination`.
+- **Volumen por capa** (22/12/2026): en «Ajustes de sonido» hay un control de volumen para palmas, cajón y metrónomo (`VolumeMixer.tsx`,
+  `src/services/mix.ts`, `hispanapp_mix`; de 10 a 100 %, 100 = mezcla original; solo salen las capas activas). En `engine.ts` cada capa sale por su
+  `this.bus(capa)` y de ahí a `this.out()`; la cuenta previa va directa a `out()`. Un sonido nuevo de una capa se conecta a su `bus`.
 - **Ícono del cajón** (24/11/2026): el emoji 🪘 se cambió por la imagen del cajón de Hispana (`public/cajon-emoji.png`, fondo transparente, 149×192) con el componente `CajonIcon`
   (botón «Cajón» de Ajustes de sonido, «Patrón de cajón» y el título de la partitura del cajón). El 🥁 del perfil y del rol «Percusionista» no se tocó.
 - **Pantalla más minimalista** (24/11/2026): los selectores «Patrón de palmas» y «Patrón de cajón» están dentro de «Ajustes de sonido» (plegado), al final, y se quitaron los textos que explicaban cada
@@ -340,7 +343,10 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [ ] Borrar de `leads` los registros de prueba con emails `@example.com` creados en las pruebas de octubre.
 - [x] Recordar la última sesión y racha de práctica (11/11/2026).
 - [ ] Confirmar con Jordan el tiempo de referencia del metrónomo de Fandangos/Sevillanas (ritmo V).
-- [ ] Modo "Ahora tú" (silenciar palmas y dejar el reloj/click).
+- [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
+- [ ] **Cuentas de alumno** (idea de Jordan, 22/12/2026; plan propuesto, falta su OK): guardar racha, ajustes y PRO en la nube, saber qué ritmos se practican y
+  preparar la gamificación. Las rutinas guiadas van después. A tener en cuenta: Firebase sin facturación solo envía 5 emails de acceso al día (entrar con
+  Google no tiene ese problema), Google Play exige borrar la cuenta desde la app y desde la web, y hay que actualizar la política de privacidad y las reglas.
 - [ ] Plan de marketing y textos de la campaña.
 - [x] Versión en inglés de la app y de las páginas legales (noviembre 2026). Falta: que alguien nativo revise los textos
   y que el abogado revise las páginas legales en inglés.
