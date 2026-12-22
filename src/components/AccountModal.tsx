@@ -276,6 +276,28 @@ export const WelcomeSignIn: React.FC<{ onOpenEmail: () => void; /** «Seguir sin
   );
 };
 
+/** Aviso único para quien ya usaba la app antes de que existieran las cuentas */
+export const AccountNotice: React.FC<{ onCreate: () => void; onDismiss: () => void }> = ({ onCreate, onDismiss }) => {
+  const { L } = useLang();
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-black/75 backdrop-blur-sm animate-fadeIn">
+      <div role="dialog" aria-modal="true" aria-labelledby="account-notice-title" data-testid="account-notice" className="modal-panel rounded-3xl max-w-sm w-full p-6 text-white text-center space-y-4">
+        <Cloud className="w-8 h-8 mx-auto text-gray-200" aria-hidden="true" />
+        <div className="space-y-2">
+          <h3 id="account-notice-title" className="font-serif font-bold text-xl leading-tight">{L('Nuevo: guarda tu racha y tu PRO', 'New: save your streak and your PRO')}</h3>
+          <p className="text-sm text-gray-300 leading-relaxed">
+            {L('Crea tu cuenta gratis y no los pierdas si cambias de celular.', 'Create your free account and keep them if you change phones.')}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <button type="button" onClick={onCreate} className="w-full py-3 rounded-xl btn-primary text-sm font-bold cursor-pointer">{L('Crear mi cuenta', 'Create my account')}</button>
+          <button type="button" onClick={onDismiss} className="w-full py-3 text-sm text-gray-300 hover:text-white cursor-pointer">{L('Ahora no', 'Not now')}</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /** Acceso a la cuenta desde Tu perfil y Mi racha */
 export const AccountCard: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
   const { L } = useLang();

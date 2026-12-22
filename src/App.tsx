@@ -38,7 +38,7 @@ import { enableKeepAwake, disableKeepAwake, onKeepAwakeChange } from './services
 import { loadSession, saveSession } from './services/session';
 import { addPracticeSeconds, getPracticeStats, PracticeStats } from './services/practice';
 import { ACCOUNTS_ENABLED, requestSync, setAccountHandlers, startAccount } from './services/account';
-import { AccountCard, AccountModal, useAccount } from './components/AccountModal';
+import { AccountCard, AccountModal, AccountNotice, useAccount } from './components/AccountModal';
 import { PracticeStreak } from './components/PracticeStreak';
 
 // Llegada tras una compra:
@@ -194,6 +194,24 @@ export default function App() {
   // Cuenta de alumno (opcional): trae lo guardado en la nube y sube lo de este dispositivo
   const account = useAccount();
   const [isAccountOpen, setIsAccountOpen] = useState<boolean>(false);
+  // Aviso único «guarda tu racha y tu PRO» para quien ya usaba la app (los nuevos ya eligen en la primera pantalla)
+  const [showAccountNotice, setShowAccountNotice] = useState<boolean>(false);
+  const [accountNoticeSeen, setAccountNoticeSeen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hispanapp_account_notice') === '1';
+    } catch {
+      return true;
+    }
+  });
+  const closeAccountNotice = () => {
+    setShowAccountNotice(false);
+    setAccountNoticeSeen(true);
+    try {
+      localStorage.setItem('hispanapp_account_notice', '1');
+    } catch {
+      // Ignorar
+    }
+  };
   const [restoredProfile, setRestoredProfile] = useState<UserProfile | null>(null);
   const activateProRef = useRef<(code: string) => Promise<ProCheckResult>>(null!);
   useEffect(() => {
@@ -450,7 +468,7 @@ export default function App() {
   const anyModalOpenRef = useRef(false);
   anyModalOpenRef.current =
     showSplash || isProModalOpen || isVideoModalOpen || isRegistrationModalOpen || isEditNameOpen ||
-    isFeedbackOpen || isTrainerOpen || isCommunityModalOpen || isTheoryModalOpen || isTourOpen || showInstallWelcome;
+    isFeedbackOpen || isTrainerOpen || isCommunityModalOpen || isTheoryModalOpen || isTourOpen || showInstallWelcome || showAccountNotice;
 
   // Tap tempo state
   const tapTimesRef = useRef<number[]>([]);
@@ -1097,6 +1115,21 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen]);
 
+  // Aviso de las cuentas: una sola vez, con la app en calma (después de la racha y el recorrido) y nunca si ya se puso a practicar
+  const playedRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (isPlaying) playedRef.current = true;
+    if (!ACCOUNTS_ENABLED || accountNoticeSeen || account.status !== 'out' || !isRegistered || playedRef.current) return;
+    if (showSplash || isAtrilMode || !consentOk || showInstallWelcome || windowOpen || isTourOpen || streakToast || isStreakOpen || menuOpen) return;
+    try {
+      if (localStorage.getItem('hispanapp_tour_done') !== 'true') return;
+    } catch {
+      return;
+    }
+    const t = setTimeout(() => setShowAccountNotice(true), 1000);
+    return () => clearTimeout(t);
+  }, [isPlaying, accountNoticeSeen, account.status, isRegistered, showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen, streakToast, isStreakOpen, menuOpen]);
+
   // Si se abre el Atril (por ejemplo al girar el móvil), cerrar el recorrido sin marcarlo como visto
   useEffect(() => {
     if (isAtrilMode && isTourOpen) setIsTourOpen(false);
@@ -1114,6 +1147,7 @@ export default function App() {
     localStorage.setItem('hispanapp_username', newProfile.name);
     localStorage.setItem('hispanapp_registered', 'true');
     setIsRegistered(true);
+    if (ACCOUNTS_ENABLED) closeAccountNotice(); // acaba de elegir en la primera pantalla: no repetírselo
     requestSync();
   };
 
@@ -1914,6 +1948,16 @@ export default function App() {
           setIsAccountOpen(true);
         }}
       />
+
+      {showAccountNotice && !isAtrilMode && (
+        <AccountNotice
+          onDismiss={closeAccountNotice}
+          onCreate={() => {
+            closeAccountNotice();
+            setIsAccountOpen(true);
+          }}
+        />
+      )}
 
       {ACCOUNTS_ENABLED && (
         <AccountModal

@@ -178,6 +178,8 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   guardados). La clave PRO de la cuenta se comprueba de verdad al activarla en otro dispositivo. Al cerrar sesión se quita de aquí la práctica (está en la
   nube) y el PRO si vino de la cuenta. Entradas: Tu perfil, Mi racha y la **primera pantalla** (`WelcomeSignIn`, pedido por Jordan el 22/12/2026: solo el logo, «Continuar con Google», «Continuar con email» y «Seguir sin cuenta», que despliega el formulario de siempre; sin textos ni naranja de más; con perfil
   guardado se salta el registro; con cuenta nueva se rellenan nombre y email y solo queda aceptar la privacidad, rol y nivel).
+  **Aviso único** (`AccountNotice`, `hispanapp_account_notice`): a quien ya usaba la app le sale una vez, tras la racha, «Nuevo: guarda tu racha y tu PRO»; no sale si
+  ya empezó a practicar ni a los nuevos.
   Se probó con el emulador de Firebase: compilar con `VITE_FIREBASE_EMULATOR=1` y `firebase emulators:start --only auth,firestore`.
 - **Pantalla encendida** (`src/services/keepAwake.ts`): Wake Lock del navegador y, si no existe o el sistema lo
   niega, respaldo con un vídeo diminuto, negro y en silencio, en bucle. Se activa dentro del toque de Play (necesario
