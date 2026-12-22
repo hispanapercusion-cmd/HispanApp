@@ -42,7 +42,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
     `localStorage` (`hispanapp_pending_leads`) y se reenvían solos. Al editar el perfil se añade un lead
     con `source: perfil_actualizado`.
   - `codigos_pro`: un documento por código de alumno; el **ID del documento es el código en mayúsculas**
-    y lleva el campo `activo: true` (`false` para quitar el acceso). Formato usado: `ALUMNO-XXXX-XXXX`.
+    y lleva el campo `activo: true` (`false` para que no se pueda volver a activar; también vale `Activo`). Formato usado: `ALUMNO-XXXX-XXXX`.
     No escribir códigos reales en este archivo ni en el código.
   - `opiniones`: mensajes del botón "Enviar opinión" (Comunidad).
   - Reglas en `firestore.rules` (publicadas a mano en la consola de Firebase): `leads` y `opiniones` solo
@@ -351,7 +351,7 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [x] Recordar la última sesión y racha de práctica (11/11/2026).
 - [ ] Confirmar con Jordan el tiempo de referencia del metrónomo de Fandangos/Sevillanas (ritmo V).
 - [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
-- [ ] **Cuentas de alumno, paso 1 (hecho, en prueba; 22/12/2026)**: ver «Cuentas de alumno» arriba. Para publicarlas: (1) activar Google y Email/contraseña en
+- [ ] **Cuentas de alumno, paso 1 (hecho, en prueba; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; falta su prueba. Para publicarlas: (1) activar Google y Email/contraseña en
   Firebase Authentication y añadir los dominios autorizados; (2) publicar `firestore.rules`; (3) OK de Jordan con Google en su iPhone (la ventana de Google
   no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Después: paso 2 (práctica por ritmo y «Mi progreso», con aviso de
   privacidad), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
