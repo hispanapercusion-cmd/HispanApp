@@ -16,6 +16,9 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   la franja «VERSIÓN DE PRUEBA» y **no envía** registros, opiniones ni estadísticas a Firebase (`src/services/testSite.ts`:
   todo lo que no sea `hispanapp.hispanapercusion.com`). Polar y los códigos de alumno sí funcionan. Flujo: cambio → Jordan
   lo prueba en la dirección de prueba → da el OK → recién entonces se fusiona el PR y llega a la app real.
+  ⚠️ **Cada push tiene su propia dirección** (`https://<8 letras>-hispanapp.hispanapercusion.workers.dev`) y las viejas siguen abiertas con la versión
+  vieja: antes de pasarle el enlace a Jordan, comprobar en el comentario del bot que el **commit** es el que tiene que probar. Cada dirección empieza con la
+  memoria vacía (pide registrarse otra vez).
   Funciona desde el 22/12/2026: Cloudflare ejecuta `wrangler preview` en las ramas y exige el bloque `"previews": {}` en
   `wrangler.jsonc` (aunque esté vacío); sin él, `main` compila pero las ramas fallan.
 - Antes de cada PR: `npm run lint`, `npm run build` y probar en Chromium (Playwright) con vista móvil
