@@ -212,6 +212,62 @@ export const AccountModal: React.FC<Props> = ({ isOpen, onClose, defaultEmail = 
   );
 };
 
+/** Primera pantalla: entrar con Google de un toque (o con email) antes de rellenar nada */
+export const WelcomeSignIn: React.FC<{ onOpenEmail: () => void }> = ({ onOpenEmail }) => {
+  const { lang, L } = useLang();
+  const account = useAccount();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    ensureAuth(); // preparado antes del toque: si no, Safari bloquea la ventana de Google
+  }, []);
+
+  if (account.status === 'in') {
+    return (
+      <p role="status" data-testid="welcome-signed" className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-emerald-200 text-[13px] leading-snug text-center">
+        {account.syncing
+          ? L('Buscando tu progreso…', 'Looking for your progress…')
+          : <>{L('Entraste como', 'Logged in as')} <strong className="break-all">{account.email}</strong>. {L('Completa estos datos y listo.', 'Fill in these details and you are done.')}</>}
+      </p>
+    );
+  }
+
+  const google = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await signInGoogle();
+      track('account_login', { method: 'google' });
+    } catch (err) {
+      setError(accountErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5" data-testid="welcome-signin">
+      {error && <p role="alert" className="p-2.5 rounded-xl bg-[#E84A27]/12 border border-[#E84A27]/35 text-[#FFB4A2] text-[13px] leading-snug">{error}</p>}
+      {!isInAppBrowser() && (
+        <button type="button" disabled={busy} onClick={() => void google()} className="w-full py-3 rounded-xl bg-white text-[#1f1f1f] text-sm font-semibold flex items-center justify-center gap-2.5 cursor-pointer active:scale-[0.98] transition disabled:opacity-60">
+          <GoogleIcon /> {busy ? L('Un momento…', 'One moment…') : L('Continuar con Google', 'Continue with Google')}
+        </button>
+      )}
+      <button type="button" onClick={onOpenEmail} data-testid="splash-login" className="w-full py-3 rounded-xl btn-3d text-sm font-semibold text-gray-200 hover:text-white cursor-pointer">
+        {L('Entrar con email y contraseña', 'Log in with email and password')}
+      </button>
+      <p className="text-[11.5px] text-gray-400 leading-relaxed text-center">
+        {L('Tu cuenta guarda tu nombre, email, racha y clave PRO.', 'Your account stores your name, email, streak and PRO key.')}{' '}
+        <a href={legalUrl('privacy', lang)} target="_blank" rel="noopener" className="underline underline-offset-2">{L('Privacidad', 'Privacy')}</a>
+      </p>
+      <div className="flex items-center gap-3 text-[12px] text-gray-400 pt-1">
+        <span className="h-px flex-1 bg-white/10" />{L('o sigue sin cuenta', 'or continue without an account')}<span className="h-px flex-1 bg-white/10" />
+      </div>
+    </div>
+  );
+};
+
 /** Acceso a la cuenta desde Tu perfil y Mi racha */
 export const AccountCard: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
   const { L } = useLang();

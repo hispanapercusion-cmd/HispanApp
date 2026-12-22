@@ -9,6 +9,7 @@ import { track } from '../services/analytics';
 import { useLang, LangSwitch, roleLabel, levelLabel } from '../i18n';
 import { BuyerActivateCard } from './BuyerActivateCard';
 import { ProCheckResult } from '../services/pro';
+import { WelcomeSignIn } from './AccountModal';
 import { ACCOUNTS_ENABLED } from '../services/account';
 import { isStandalone } from '../services/install';
 
@@ -23,7 +24,7 @@ interface SplashScreenProps {
   isPro?: boolean;
   /** Llegó desde la compra (?compra): mostrar la activación destacada */
   fromPurchase?: boolean;
-  /** «Ya tengo una cuenta»: abre la ventana de entrar */
+  /** Entrar con email y contraseña: abre la ventana de la cuenta */
   onOpenAccount?: () => void;
   /** Perfil recuperado de la cuenta: se salta el registro */
   restoredProfile?: UserProfile | null;
@@ -350,6 +351,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             {/* Formulario */}
             <div id="firstTimeForm" className="w-full space-y-4 animate-fadeIn mt-5">
               {(standalone || fromPurchase) && buyerCard}
+              {ACCOUNTS_ENABLED && onOpenAccount && <WelcomeSignIn onOpenEmail={onOpenAccount} />}
               <form onSubmit={handleNextToStep2} className="space-y-4">
                 {errorMsg && (
                   <div className="p-2.5 rounded-xl bg-[#E84A27]/12 border border-[#E84A27]/35 text-[#FF6B4A] text-xs font-sans text-center">
@@ -400,11 +402,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                 </button>
               </form>
               {!(standalone || fromPurchase) && buyerCard}
-              {ACCOUNTS_ENABLED && onOpenAccount && !accountHint && (
-                <button type="button" onClick={onOpenAccount} data-testid="splash-login" className="w-full py-2 text-[13px] text-gray-300 hover:text-white cursor-pointer">
-                  {L('¿Ya tienes una cuenta?', 'Already have an account?')} <span className="text-[#FF6B4A] underline underline-offset-2">{L('Entra aquí', 'Log in')}</span>
-                </button>
-              )}
             </div>
           </div>
         )}

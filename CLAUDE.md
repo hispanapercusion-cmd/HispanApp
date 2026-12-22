@@ -175,7 +175,8 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   `devices.{idDispositivo}.{día}: segundos`. Cada dispositivo guarda solo SUS segundos (`hispanapp_practice`) y el total es la suma; los de los demás se
   copian en `hispanapp_practice_others`: así no se pisan ni se cuentan dos veces. Se guarda al parar, al salir de la app y cada 5 min (mínimo 30 s entre
   guardados). La clave PRO de la cuenta se comprueba de verdad al activarla en otro dispositivo. Al cerrar sesión se quita de aquí la práctica (está en la
-  nube) y el PRO si vino de la cuenta. Entradas: Tu perfil, Mi racha y «¿Ya tienes una cuenta?» en la bienvenida (con perfil guardado se salta el registro).
+  nube) y el PRO si vino de la cuenta. Entradas: Tu perfil, Mi racha y la **primera pantalla** (`WelcomeSignIn`, pedido por Jordan el 22/12/2026: «Continuar con Google» y «Entrar con email y contraseña» encima del formulario; con perfil
+  guardado se salta el registro; con cuenta nueva se rellenan nombre y email y solo queda aceptar la privacidad, rol y nivel).
   Se probó con el emulador de Firebase: compilar con `VITE_FIREBASE_EMULATOR=1` y `firebase emulators:start --only auth,firestore`.
 - **Pantalla encendida** (`src/services/keepAwake.ts`): Wake Lock del navegador y, si no existe o el sistema lo
   niega, respaldo con un vídeo diminuto, negro y en silencio, en bucle. Se activa dentro del toque de Play (necesario
