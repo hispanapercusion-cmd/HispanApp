@@ -341,7 +341,15 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [ ] Plan de marketing y textos de la campaña.
 - [x] Versión en inglés de la app y de las páginas legales (noviembre 2026). Falta: que alguien nativo revise los textos
   y que el abogado revise las páginas legales en inglés.
-- [ ] Más adelante: App Store y Google Play.
+- [ ] **Google Play** (empezado el 22/12/2026): cuenta de desarrollador **personal** «Hispana Percusión» creada con
+  hispanapercusion@gmail.com (25 USD pagados), email público info@hispanapercusion.com, teléfono el de WhatsApp de soporte.
+  Identidad (DNI) en revisión. Falta: verificar con un **Android real** (app Play Console; Jordan tiene iPhone, va a probar un
+  Motorola viejo), verificar el teléfono (tras aprobar la identidad) y la **declaración de comerciante** (trader → en la UE se
+  muestra su dirección; a decidir). Plan: TWA (Bubblewrap), paquete `com.hispanapercusion.hispanapp`, versión de Play **sin
+  compras ni enlaces de pago** (el PRO se activa con la clave comprada en la web; política de pagos de Google), página de borrado
+  de datos, código de alumno para los revisores, prueba cerrada con **12 testers durante 14 días** (cuenta personal) y luego
+  producción. La llave de firma la guarda Jordan (nunca en el repo).
+- [ ] Más adelante: App Store.
 
 ## Trucos del entorno
 
