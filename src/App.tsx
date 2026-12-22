@@ -37,6 +37,8 @@ import { saveLeadToFirestore } from './services/firebase';
 import { enableKeepAwake, disableKeepAwake, onKeepAwakeChange } from './services/keepAwake';
 import { loadSession, saveSession } from './services/session';
 import { addPracticeSeconds, getPracticeStats, PracticeStats } from './services/practice';
+import { ACCOUNTS_ENABLED, requestSync, setAccountHandlers, startAccount } from './services/account';
+import { AccountCard, AccountModal, useAccount } from './components/AccountModal';
 import { PracticeStreak } from './components/PracticeStreak';
 
 // Llegada tras una compra:
@@ -185,7 +187,44 @@ export default function App() {
     return () => {
       window.clearInterval(id);
       flush();
+      requestSync();
     };
+  }, [isPlaying]);
+
+  // Cuenta de alumno (opcional): trae lo guardado en la nube y sube lo de este dispositivo
+  const account = useAccount();
+  const [isAccountOpen, setIsAccountOpen] = useState<boolean>(false);
+  const [restoredProfile, setRestoredProfile] = useState<UserProfile | null>(null);
+  const activateProRef = useRef<(code: string) => Promise<ProCheckResult>>(null!);
+  useEffect(() => {
+    if (!ACCOUNTS_ENABLED) return;
+    setAccountHandlers({
+      onPractice: () => {
+        setPractice(getPracticeStats());
+        setIsPro(localStorage.getItem('hispanapp_pro') === 'true'); // al cerrar sesión se quita el PRO que vino de la cuenta
+      },
+      onProfile: (p) => {
+        handleProfileSave(p);
+        setRestoredProfile(p);
+      },
+      onProCode: async (code) => (await activateProRef.current(code)).ok,
+    });
+    startAccount();
+    const onVisible = () => requestSync(document.visibilityState === 'hidden');
+    const onOnline = () => requestSync(true);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Guardar también cada 5 minutos mientras se practica
+  useEffect(() => {
+    if (!isPlaying) return;
+    const id = window.setInterval(() => requestSync(), 5 * 60000);
+    return () => window.clearInterval(id);
   }, [isPlaying]);
   // Metrónomo de fondo (activo por defecto; se recuerda en este dispositivo)
   const [metronomeOn, setMetronomeOn] = useState<boolean>(() => {
@@ -861,6 +900,8 @@ export default function App() {
     if (result.ok) {
       localStorage.setItem('hispanapp_pro', 'true');
       localStorage.setItem('hispanapp_pro_code', code.trim());
+      localStorage.removeItem('hispanapp_pro_from'); // activado aquí (si viene de la cuenta, account.ts lo vuelve a marcar)
+      requestSync();
       track('pro_activated', { method: result.source });
       // Ojo: activar el PRO NO cuenta como registro. Quien entra con un enlace de acceso en un móvil nuevo
       // tiene que dejar su nombre y su email (registro normal) y la app lo saluda por su nombre.
@@ -870,6 +911,7 @@ export default function App() {
     }
     return result;
   };
+  activateProRef.current = handleActivateProCode;
 
   useEffect(() => {
     if (!ARRIVAL.sessionToken) return;
@@ -1015,7 +1057,7 @@ export default function App() {
   // Primera vez: al terminar la bienvenida, lanzar el recorrido (si no hay otra ventana abierta)
   const windowOpen =
     isProModalOpen || isCommunityModalOpen || isTheoryModalOpen || isTrainerOpen || isVideoModalOpen ||
-    isEditNameOpen || isFeedbackOpen || isRegistrationModalOpen;
+    isEditNameOpen || isAccountOpen || isFeedbackOpen || isRegistrationModalOpen;
   useEffect(() => {
     if (showSplash || isAtrilMode || !consentOk || showInstallWelcome || windowOpen) return;
     let done = false;
@@ -1072,6 +1114,7 @@ export default function App() {
     localStorage.setItem('hispanapp_username', newProfile.name);
     localStorage.setItem('hispanapp_registered', 'true');
     setIsRegistered(true);
+    requestSync();
   };
 
   return (
@@ -1793,6 +1836,7 @@ export default function App() {
         <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setIsStreakOpen(false)}>
           <div className="w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
             <PracticeStreak stats={practice} />
+            {ACCOUNTS_ENABLED && <AccountCard onOpen={() => setIsAccountOpen(true)} />}
             <button
               onClick={() => setIsStreakOpen(false)}
               className="w-full py-2.5 rounded-xl btn-3d text-white text-xs font-brand tracking-[0.18em] uppercase font-bold cursor-pointer"
@@ -1865,7 +1909,20 @@ export default function App() {
         profile={userProfile}
         onClose={() => setIsEditNameOpen(false)}
         onSave={handleProfileEdit}
+        onOpenAccount={() => {
+          setIsEditNameOpen(false);
+          setIsAccountOpen(true);
+        }}
       />
+
+      {ACCOUNTS_ENABLED && (
+        <AccountModal
+          isOpen={isAccountOpen}
+          onClose={() => setIsAccountOpen(false)}
+          defaultEmail={userProfile?.contact || ''}
+          fromWelcome={showSplash}
+        />
+      )}
 
       {/* Tras una compra en iPhone, guardar la app va PRIMERO (encima del registro): la app guardada tiene su propia
           memoria, así que registrarse en Safari no sirve de nada allí. En el resto, después del registro y la privacidad. */}
@@ -1903,6 +1960,9 @@ export default function App() {
           onActivatePro={handleActivateProCode}
           isPro={isPro}
           fromPurchase={ARRIVAL.fromPurchase}
+          onOpenAccount={() => setIsAccountOpen(true)}
+          restoredProfile={restoredProfile}
+          accountHint={account.status === 'in' ? { name: account.name, email: account.email } : null}
         />
       )}
 

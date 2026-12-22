@@ -9,6 +9,7 @@ import { track } from '../services/analytics';
 import { useLang, LangSwitch, roleLabel, levelLabel } from '../i18n';
 import { BuyerActivateCard } from './BuyerActivateCard';
 import { ProCheckResult } from '../services/pro';
+import { ACCOUNTS_ENABLED } from '../services/account';
 import { isStandalone } from '../services/install';
 
 interface SplashScreenProps {
@@ -22,6 +23,12 @@ interface SplashScreenProps {
   isPro?: boolean;
   /** Llegó desde la compra (?compra): mostrar la activación destacada */
   fromPurchase?: boolean;
+  /** «Ya tengo una cuenta»: abre la ventana de entrar */
+  onOpenAccount?: () => void;
+  /** Perfil recuperado de la cuenta: se salta el registro */
+  restoredProfile?: UserProfile | null;
+  /** Entró con una cuenta nueva: rellenar lo que se sabe */
+  accountHint?: { name: string; email: string } | null;
 }
 
 const ROLES: UserFlamencoRole[] = [
@@ -41,6 +48,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   onActivatePro,
   isPro = false,
   fromPurchase = false,
+  onOpenAccount,
+  restoredProfile = null,
+  accountHint = null,
 }) => {
   const { lang, L } = useLang();
   // Abierta desde el ícono de la pantalla de inicio (sobre todo iPhone, donde empieza vacía): casi seguro
@@ -120,6 +130,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       setMode('step1_name_email');
     }
   }, []);
+
+  // Entró en su cuenta desde aquí: con perfil guardado se salta el registro; si la cuenta es nueva, se rellenan nombre y email
+  useEffect(() => {
+    if (!restoredProfile || (mode !== 'step1_name_email' && mode !== 'step2_role_level')) return;
+    setProfile(restoredProfile);
+    setMode('welcome_cinematic');
+  }, [restoredProfile, mode]);
+  useEffect(() => {
+    if (accountHint) fillFromBuyer(accountHint.name, accountHint.email);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountHint?.name, accountHint?.email]);
 
   // 2. Orquestación cinemática de bienvenida (Logo entra grande -> se desplaza a la izquierda -> texto Bienvenido, [nombre] -> entra directo a la app con fade suave)
   useEffect(() => {
@@ -379,6 +400,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                 </button>
               </form>
               {!(standalone || fromPurchase) && buyerCard}
+              {ACCOUNTS_ENABLED && onOpenAccount && !accountHint && (
+                <button type="button" onClick={onOpenAccount} data-testid="splash-login" className="w-full py-2 text-[13px] text-gray-300 hover:text-white cursor-pointer">
+                  {L('¿Ya tienes una cuenta?', 'Already have an account?')} <span className="text-[#FF6B4A] underline underline-offset-2">{L('Entra aquí', 'Log in')}</span>
+                </button>
+              )}
             </div>
           </div>
         )}

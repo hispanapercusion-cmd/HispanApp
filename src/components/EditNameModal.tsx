@@ -4,6 +4,8 @@ import { APP_CONFIG, legalUrl } from '../config';
 import { useLang, LangSwitch, roleLabel, levelLabel } from '../i18n';
 import { getConsent, saveConsent, CONSENT_VERSION } from '../services/consent';
 import { saveLeadToFirestore } from '../services/firebase';
+import { ACCOUNTS_ENABLED, forgetSession } from '../services/account';
+import { AccountCard } from './AccountModal';
 import { CheckRow } from './ConsentChecks';
 import { UserProfile, UserFlamencoRole, UserFlamencoLevel } from '../types';
 
@@ -12,6 +14,7 @@ interface EditNameModalProps {
   profile: UserProfile | null;
   onClose: () => void;
   onSave: (updatedProfile: UserProfile) => void;
+  onOpenAccount: () => void;
 }
 
 const ROLES: UserFlamencoRole[] = [
@@ -28,6 +31,7 @@ export const EditNameModal: React.FC<EditNameModalProps> = ({
   profile,
   onClose,
   onSave,
+  onOpenAccount,
 }) => {
   const { lang, L } = useLang();
   const [name, setName] = useState('');
@@ -82,7 +86,8 @@ export const EditNameModal: React.FC<EditNameModalProps> = ({
   };
 
   // Borra todo lo que la app guarda en este dispositivo (perfil, ajustes y acceso PRO) y vuelve a empezar
-  const wipeDevice = () => {
+  const wipeDevice = async () => {
+    if (ACCOUNTS_ENABLED) await forgetSession().catch(() => {});
     try {
       Object.keys(localStorage)
         .filter((k) => k.startsWith('hispanapp_'))
@@ -143,6 +148,8 @@ export const EditNameModal: React.FC<EditNameModalProps> = ({
             </h3>
           </div>
         </div>
+
+        {ACCOUNTS_ENABLED && <AccountCard onOpen={onOpenAccount} />}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {error && (
