@@ -7,5 +7,7 @@
   "build": { "command": "npm run build" },
   "assets": { "directory": "./dist" },
   "workers_dev": true,
-  "preview_urls": true
+  "preview_urls": true,
+  // Obligatorio para «wrangler preview» (lo que Cloudflare ejecuta en las ramas), aunque esté vacío
+  "previews": {}
 }
