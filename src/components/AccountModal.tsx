@@ -24,7 +24,7 @@ interface Props {
   onClose: () => void;
   /** Email del perfil, para no volver a escribirlo */
   defaultEmail?: string;
-  /** Desde la bienvenida: empieza en «Entrar» y se cierra sola al entrar */
+  /** Desde la bienvenida: se cierra sola al entrar */
   fromWelcome?: boolean;
 }
 
@@ -42,7 +42,7 @@ export const AccountModal: React.FC<Props> = ({ isOpen, onClose, defaultEmail = 
   useEffect(() => {
     if (!isOpen) return;
     ensureAuth(); // preparado antes de tocar «Continuar con Google» (si no, Safari bloquea la ventana)
-    setMode(fromWelcome ? 'login' : 'signup');
+    setMode('signup');
     setEmail(defaultEmail);
     setPassword('');
     setError('');
@@ -104,7 +104,7 @@ export const AccountModal: React.FC<Props> = ({ isOpen, onClose, defaultEmail = 
           <X className="w-4 h-4" />
         </button>
         <h3 className="font-serif font-bold text-lg pr-10">
-          {account.status === 'in' ? L('Tu cuenta', 'Your account') : mode === 'login' ? L('Entra en tu cuenta', 'Log in to your account') : L('Guarda tu progreso', 'Save your progress')}
+          {account.status === 'in' ? L('Tu cuenta', 'Your account') : mode === 'login' ? L('Entra en tu cuenta', 'Log in to your account') : fromWelcome ? L('Crea tu cuenta', 'Create your account') : L('Guarda tu progreso', 'Save your progress')}
         </h3>
 
         {error && <p role="alert" className="p-2.5 rounded-xl bg-[#E84A27]/12 border border-[#E84A27]/35 text-[#FFB4A2] text-[13px] leading-snug">{error}</p>}
@@ -213,7 +213,7 @@ export const AccountModal: React.FC<Props> = ({ isOpen, onClose, defaultEmail = 
 };
 
 /** Primera pantalla: entrar con Google de un toque (o con email) antes de rellenar nada */
-export const WelcomeSignIn: React.FC<{ onOpenEmail: () => void }> = ({ onOpenEmail }) => {
+export const WelcomeSignIn: React.FC<{ onOpenEmail: () => void; /** «Seguir sin cuenta»; sin él, el formulario ya está a la vista */ onSkip?: () => void }> = ({ onOpenEmail, onSkip }) => {
   const { lang, L } = useLang();
   const account = useAccount();
   const [busy, setBusy] = useState(false);
@@ -255,15 +255,23 @@ export const WelcomeSignIn: React.FC<{ onOpenEmail: () => void }> = ({ onOpenEma
         </button>
       )}
       <button type="button" onClick={onOpenEmail} data-testid="splash-login" className="w-full py-3 rounded-xl btn-3d text-sm font-semibold text-gray-200 hover:text-white cursor-pointer">
-        {L('Entrar con email y contraseña', 'Log in with email and password')}
+        {L('Continuar con email', 'Continue with email')}
       </button>
-      <p className="text-[11.5px] text-gray-400 leading-relaxed text-center">
-        {L('Tu cuenta guarda tu nombre, email, racha y clave PRO.', 'Your account stores your name, email, streak and PRO key.')}{' '}
-        <a href={legalUrl('privacy', lang)} target="_blank" rel="noopener" className="underline underline-offset-2">{L('Privacidad', 'Privacy')}</a>
-      </p>
-      <div className="flex items-center gap-3 text-[12px] text-gray-400 pt-1">
-        <span className="h-px flex-1 bg-white/10" />{L('o sigue sin cuenta', 'or continue without an account')}<span className="h-px flex-1 bg-white/10" />
-      </div>
+      {onSkip ? (
+        <>
+          <button type="button" onClick={onSkip} data-testid="splash-skip" className="w-full py-3 text-sm text-gray-300 hover:text-white cursor-pointer">
+            {L('Seguir sin cuenta', 'Continue without an account')}
+          </button>
+          <p className="text-[11.5px] text-gray-400 leading-relaxed text-center">
+            {L('Tu cuenta guarda tu nombre, email, racha y clave PRO.', 'Your account stores your name, email, streak and PRO key.')}{' '}
+            <a href={legalUrl('privacy', lang)} target="_blank" rel="noopener" className="underline underline-offset-2">{L('Privacidad', 'Privacy')}</a>
+          </p>
+        </>
+      ) : (
+        <div className="flex items-center gap-3 text-[12px] text-gray-400 pt-1">
+          <span className="h-px flex-1 bg-white/10" />{L('o sigue sin cuenta', 'or continue without an account')}<span className="h-px flex-1 bg-white/10" />
+        </div>
+      )}
     </div>
   );
 };

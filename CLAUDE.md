@@ -18,7 +18,8 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   lo prueba en la dirección de prueba → da el OK → recién entonces se fusiona el PR y llega a la app real.
   ⚠️ **Cada push tiene su propia dirección** (`https://<8 letras>-hispanapp.hispanapercusion.workers.dev`) y las viejas siguen abiertas con la versión
   vieja: antes de pasarle el enlace a Jordan, comprobar en el comentario del bot que el **commit** es el que tiene que probar. Cada dirección empieza con la
-  memoria vacía (pide registrarse otra vez).
+  memoria vacía (pide registrarse otra vez). La versión más nueva se abre siempre con **Visit** en Cloudflare → hispanapp → Previews → la rama
+  (el comentario del bot a veces no se actualiza).
   Funciona desde el 22/12/2026: Cloudflare ejecuta `wrangler preview` en las ramas y exige el bloque `"previews": {}` en
   `wrangler.jsonc` (aunque esté vacío); sin él, `main` compila pero las ramas fallan.
 - Antes de cada PR: `npm run lint`, `npm run build` y probar en Chromium (Playwright) con vista móvil
@@ -175,7 +176,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   `devices.{idDispositivo}.{día}: segundos`. Cada dispositivo guarda solo SUS segundos (`hispanapp_practice`) y el total es la suma; los de los demás se
   copian en `hispanapp_practice_others`: así no se pisan ni se cuentan dos veces. Se guarda al parar, al salir de la app y cada 5 min (mínimo 30 s entre
   guardados). La clave PRO de la cuenta se comprueba de verdad al activarla en otro dispositivo. Al cerrar sesión se quita de aquí la práctica (está en la
-  nube) y el PRO si vino de la cuenta. Entradas: Tu perfil, Mi racha y la **primera pantalla** (`WelcomeSignIn`, pedido por Jordan el 22/12/2026: «Continuar con Google» y «Entrar con email y contraseña» encima del formulario; con perfil
+  nube) y el PRO si vino de la cuenta. Entradas: Tu perfil, Mi racha y la **primera pantalla** (`WelcomeSignIn`, pedido por Jordan el 22/12/2026: solo el logo, «Continuar con Google», «Continuar con email» y «Seguir sin cuenta», que despliega el formulario de siempre; sin textos ni naranja de más; con perfil
   guardado se salta el registro; con cuenta nueva se rellenan nombre y email y solo queda aceptar la privacidad, rol y nivel).
   Se probó con el emulador de Firebase: compilar con `VITE_FIREBASE_EMULATOR=1` y `firebase emulators:start --only auth,firestore`.
 - **Pantalla encendida** (`src/services/keepAwake.ts`): Wake Lock del navegador y, si no existe o el sistema lo
@@ -355,7 +356,7 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [x] Recordar la última sesión y racha de práctica (11/11/2026).
 - [ ] Confirmar con Jordan el tiempo de referencia del metrónomo de Fandangos/Sevillanas (ritmo V).
 - [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
-- [ ] **Cuentas de alumno, paso 1 (hecho, en prueba; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; falta su prueba. Para publicarlas: (1) activar Google y Email/contraseña en
+- [ ] **Cuentas de alumno, paso 1 (hecho, en prueba; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; Google probado en su iPhone, funciona; falta su OK final. Para publicarlas: (1) activar Google y Email/contraseña en
   Firebase Authentication y añadir los dominios autorizados; (2) publicar `firestore.rules`; (3) OK de Jordan con Google en su iPhone (la ventana de Google
   no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Después: paso 2 (práctica por ritmo y «Mi progreso», con aviso de
   privacidad), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.

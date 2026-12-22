@@ -74,9 +74,8 @@ export const BuyerActivateCard: React.FC<{
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full flex items-center justify-center gap-1.5 text-[12.5px] text-[#FF6B4A] font-semibold underline underline-offset-2 cursor-pointer py-1"
+        className="w-full flex items-center justify-center gap-1.5 text-[12.5px] text-gray-400 hover:text-white cursor-pointer py-1.5"
       >
-        <Sparkles className="w-3.5 h-3.5" />
         {L('¿Ya compraste HispanApp PRO? Actívalo aquí', 'Already bought HispanApp PRO? Activate it here')}
         <ChevronDown className="w-3.5 h-3.5" />
       </button>
@@ -84,7 +83,7 @@ export const BuyerActivateCard: React.FC<{
   }
 
   return (
-    <div data-testid="buyer-pro-card" className={`w-full rounded-2xl p-3.5 space-y-2.5 text-left animate-fadeIn ${highlight ? 'border-2 border-[#E84A27]/70 bg-[#E84A27]/10' : 'border border-white/10 bg-white/[0.04]'}`}>
+    <div data-testid="buyer-pro-card" className={`w-full rounded-2xl p-3.5 space-y-2.5 text-left animate-fadeIn ${highlight ? 'border border-white/20 bg-white/[0.05]' : 'border border-white/10 bg-white/[0.04]'}`}>
       <p className="font-brand text-[11px] font-bold uppercase tracking-[0.14em] text-[#FF6B4A] flex items-center gap-1.5">
         <Sparkles className="w-3.5 h-3.5 text-amber-400" />
         {L('¿Ya compraste HispanApp PRO?', 'Already bought HispanApp PRO?')}
