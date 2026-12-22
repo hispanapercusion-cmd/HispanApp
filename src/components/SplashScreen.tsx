@@ -9,6 +9,8 @@ import { track } from '../services/analytics';
 import { useLang, LangSwitch, roleLabel, levelLabel } from '../i18n';
 import { BuyerActivateCard } from './BuyerActivateCard';
 import { ProCheckResult } from '../services/pro';
+import { WelcomeSignIn, useAccount } from './AccountModal';
+import { ACCOUNTS_ENABLED } from '../services/account';
 import { isStandalone } from '../services/install';
 
 interface SplashScreenProps {
@@ -22,6 +24,12 @@ interface SplashScreenProps {
   isPro?: boolean;
   /** Llegó desde la compra (?compra): mostrar la activación destacada */
   fromPurchase?: boolean;
+  /** Entrar con email y contraseña: abre la ventana de la cuenta */
+  onOpenAccount?: () => void;
+  /** Perfil recuperado de la cuenta: se salta el registro */
+  restoredProfile?: UserProfile | null;
+  /** Entró con una cuenta nueva: rellenar lo que se sabe */
+  accountHint?: { name: string; email: string } | null;
 }
 
 const ROLES: UserFlamencoRole[] = [
@@ -41,6 +49,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   onActivatePro,
   isPro = false,
   fromPurchase = false,
+  onOpenAccount,
+  restoredProfile = null,
+  accountHint = null,
 }) => {
   const { lang, L } = useLang();
   // Abierta desde el ícono de la pantalla de inicio (sobre todo iPhone, donde empieza vacía): casi seguro
@@ -59,9 +70,23 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   };
   // Solo se oculta si el PRO ya estaba activo al abrir; si se activa aquí, la tarjeta queda para confirmar «¡PRO activado!»
   const [proAtStart] = useState<boolean>(isPro);
+  // Primera pantalla minimalista: el formulario solo aparece al elegir «Seguir sin cuenta», al entrar con una cuenta nueva
+  // o al activar el PRO. Una vez abierto, no se vuelve a esconder.
+  const withAccounts = ACCOUNTS_ENABLED && !!onOpenAccount;
+  const account = useAccount();
+  const [formOpen, setFormOpen] = useState<boolean>(!withAccounts);
+  const accountChecked = account.status === 'in' && (account.lastSync !== null || account.syncError !== null);
+  useEffect(() => {
+    if (accountChecked) setFormOpen(true);
+  }, [accountChecked]);
+  const activateFromCard = async (code: string): Promise<ProCheckResult> => {
+    const result = await onActivatePro!(code);
+    if (result.ok) setFormOpen(true);
+    return result;
+  };
   const buyerCard =
     onActivatePro && !proAtStart ? (
-      <BuyerActivateCard highlight={standalone || fromPurchase} onActivate={onActivatePro} onBuyer={fillFromBuyer} />
+      <BuyerActivateCard highlight={standalone || fromPurchase} onActivate={activateFromCard} onBuyer={fillFromBuyer} />
     ) : null;
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [mode, setMode] = useState<
@@ -120,6 +145,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       setMode('step1_name_email');
     }
   }, []);
+
+  // Entró en su cuenta desde aquí: con perfil guardado se salta el registro; si la cuenta es nueva, se rellenan nombre y email
+  useEffect(() => {
+    if (!restoredProfile || (mode !== 'step1_name_email' && mode !== 'step2_role_level')) return;
+    setProfile(restoredProfile);
+    setMode('welcome_cinematic');
+  }, [restoredProfile, mode]);
+  useEffect(() => {
+    if (accountHint) fillFromBuyer(accountHint.name, accountHint.email);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountHint?.name, accountHint?.email]);
 
   // 2. Orquestación cinemática de bienvenida (Logo entra grande -> se desplaza a la izquierda -> texto Bienvenido, [nombre] -> entra directo a la app con fade suave)
   useEffect(() => {
@@ -263,7 +299,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   return (
     <div
       id="welcomeSplashScreen"
-      className={`fixed inset-0 z-50 app-backdrop flex flex-col justify-between items-center p-6 sm:p-8 select-none overflow-y-auto splash-exit ${
+      className={`fixed inset-0 z-50 app-backdrop splash-plain flex flex-col justify-between items-center p-6 sm:p-8 select-none overflow-y-auto splash-exit ${
         isFadingOut ? 'is-leaving pointer-events-none' : ''
       }`}
     >
@@ -314,22 +350,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
               <HispanaMark className="w-full h-full drop-shadow-[0_12px_40px_rgba(0,0,0,0.6)]" />
             </div>
 
-            {/* Nombre de HispanApp */}
-            <div className="text-center mt-4 animate-splash-fade">
-              <h1 className="font-brand text-3xl sm:text-4xl font-extrabold tracking-wider text-white leading-none">
-                Hispan<span className="text-[#C83214]">App</span>
-              </h1>
-              <p className="font-brand text-[10px] sm:text-xs tracking-[0.28em] uppercase text-gray-300 mt-1.5">
-                LOS RITM<span className="text-[#C83214] font-bold">8</span>S DEL FLAMENCO
-              </p>
-            </div>
-
-            <LangSwitch className="mt-4 animate-splash-fade" />
+            <h1 className="sr-only">HispanApp</h1>
 
             {/* Formulario */}
-            <div id="firstTimeForm" className="w-full space-y-4 animate-fadeIn mt-5">
+            <div id="firstTimeForm" className="w-full space-y-4 animate-fadeIn mt-9">
               {(standalone || fromPurchase) && buyerCard}
-              <form onSubmit={handleNextToStep2} className="space-y-4">
+              {withAccounts && <WelcomeSignIn onOpenEmail={onOpenAccount!} onSkip={formOpen ? undefined : () => setFormOpen(true)} />}
+              {formOpen && (
+              <form onSubmit={handleNextToStep2} className="space-y-4 animate-fadeIn">
                 {errorMsg && (
                   <div className="p-2.5 rounded-xl bg-[#E84A27]/12 border border-[#E84A27]/35 text-[#FF6B4A] text-xs font-sans text-center">
                     {errorMsg}
@@ -338,7 +366,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
                 <div>
                   <label className="block font-brand text-[10px] tracking-wider text-gray-400 uppercase mb-1.5 font-bold">
-                    {L('1. TU NOMBRE O APODO:', '1. YOUR NAME OR NICKNAME:')} <span className="text-[#C83214]">*</span>
+                    {L('1. TU NOMBRE O APODO:', '1. YOUR NAME OR NICKNAME:')} <span aria-hidden="true">*</span>
                   </label>
                   <input
                     type="text"
@@ -353,7 +381,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
                 <div>
                   <label className="block font-brand text-[10px] tracking-wider text-gray-400 uppercase mb-1.5 font-bold">
-                    {L('2. TU EMAIL:', '2. YOUR EMAIL:')} <span className="text-[#C83214]">*</span>
+                    {L('2. TU EMAIL:', '2. YOUR EMAIL:')} <span aria-hidden="true">*</span>
                   </label>
                   <input
                     type="email"
@@ -378,6 +406,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                   <span>→</span>
                 </button>
               </form>
+              )}
               {!(standalone || fromPurchase) && buyerCard}
             </div>
           </div>
@@ -467,9 +496,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
       {/* FOOTER INFERIOR MINIMALISTA ELEGANTE */}
       <div className="pb-3 text-center animate-fadeIn shrink-0">
-        <p className="font-sans text-[11px] sm:text-xs tracking-[0.28em] text-gray-400 uppercase font-medium">
-          {L('de hispana percusión', 'by hispana percusión')}
-        </p>
+        {mode === 'step1_name_email' ? (
+          <LangSwitch />
+        ) : (
+          <p className="font-sans text-[11px] sm:text-xs tracking-[0.28em] text-gray-400 uppercase font-medium">
+            {L('de hispana percusión', 'by hispana percusión')}
+          </p>
+        )}
       </div>
     </div>
   );

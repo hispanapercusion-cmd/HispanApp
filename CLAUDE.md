@@ -16,6 +16,10 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   la franja «VERSIÓN DE PRUEBA» y **no envía** registros, opiniones ni estadísticas a Firebase (`src/services/testSite.ts`:
   todo lo que no sea `hispanapp.hispanapercusion.com`). Polar y los códigos de alumno sí funcionan. Flujo: cambio → Jordan
   lo prueba en la dirección de prueba → da el OK → recién entonces se fusiona el PR y llega a la app real.
+  ⚠️ **Cada push tiene su propia dirección** (`https://<8 letras>-hispanapp.hispanapercusion.workers.dev`) y las viejas siguen abiertas con la versión
+  vieja: antes de pasarle el enlace a Jordan, comprobar en el comentario del bot que el **commit** es el que tiene que probar. Cada dirección empieza con la
+  memoria vacía (pide registrarse otra vez). La versión más nueva se abre siempre con **Visit** en Cloudflare → hispanapp → Previews → la rama
+  (el comentario del bot a veces no se actualiza).
   Funciona desde el 22/12/2026: Cloudflare ejecuta `wrangler preview` en las ramas y exige el bloque `"previews": {}` en
   `wrangler.jsonc` (aunque esté vacío); sin él, `main` compila pero las ramas fallan.
 - Antes de cada PR: `npm run lint`, `npm run build` y probar en Chromium (Playwright) con vista móvil
@@ -42,7 +46,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
     `localStorage` (`hispanapp_pending_leads`) y se reenvían solos. Al editar el perfil se añade un lead
     con `source: perfil_actualizado`.
   - `codigos_pro`: un documento por código de alumno; el **ID del documento es el código en mayúsculas**
-    y lleva el campo `activo: true` (`false` para quitar el acceso). Formato usado: `ALUMNO-XXXX-XXXX`.
+    y lleva el campo `activo: true` (`false` para que no se pueda volver a activar; también vale `Activo`). Formato usado: `ALUMNO-XXXX-XXXX`.
     No escribir códigos reales en este archivo ni en el código.
   - `opiniones`: mensajes del botón "Enviar opinión" (Comunidad).
   - Reglas en `firestore.rules` (publicadas a mano en la consola de Firebase): `leads` y `opiniones` solo
@@ -167,6 +171,16 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   (solo si la racha es ≥ 1); el contador completo está en Menú → «Mi racha». Los controles de sonido (Cuenta previa,
   Palmas, Metrónomo, Cuenta, tipo de palmas) están plegados en «⚙️ Ajustes de sonido» (se despliegan despacio, ~0,55 s, con alto animado `grid-rows 0fr→1fr`; el menú ☰ también entra suave y sus opciones aparecen escalonadas) y se quitó el selector desplegable
   de ritmos (repetía los botones I–VIII).
+- **Cuentas de alumno** (opcionales; `src/services/account.ts`, `AccountModal.tsx`): Google o email + contraseña (Firebase Authentication). Activadas para todos
+  con el OK de Jordan (`ACCOUNTS_LIVE = true`, 22/12/2026; llegan a la app real al fusionar el PR #70). Ficha en `alumnos/{uid}` (la versión de prueba usa `alumnos_prueba`): perfil, clave PRO y
+  `devices.{idDispositivo}.{día}: segundos`. Cada dispositivo guarda solo SUS segundos (`hispanapp_practice`) y el total es la suma; los de los demás se
+  copian en `hispanapp_practice_others`: así no se pisan ni se cuentan dos veces. Se guarda al parar, al salir de la app y cada 5 min (mínimo 30 s entre
+  guardados). La clave PRO de la cuenta se comprueba de verdad al activarla en otro dispositivo. Al cerrar sesión se quita de aquí la práctica (está en la
+  nube) y el PRO si vino de la cuenta. Entradas: Tu perfil, Mi racha y la **primera pantalla** (`WelcomeSignIn`, pedido por Jordan el 22/12/2026: solo el logo, «Continuar con Google», «Continuar con email» y «Seguir sin cuenta», que despliega el formulario de siempre; sin textos ni naranja de más; con perfil
+  guardado se salta el registro; con cuenta nueva se rellenan nombre y email y solo queda aceptar la privacidad, rol y nivel).
+  **Aviso único** (`AccountNotice`, `hispanapp_account_notice`): a quien ya usaba la app le sale una vez, tras la racha, «Nuevo: guarda tu racha y tu PRO»; no sale si
+  ya empezó a practicar ni a los nuevos.
+  Se probó con el emulador de Firebase: compilar con `VITE_FIREBASE_EMULATOR=1` y `firebase emulators:start --only auth,firestore`.
 - **Pantalla encendida** (`src/services/keepAwake.ts`): Wake Lock del navegador y, si no existe o el sistema lo
   niega, respaldo con un vídeo diminuto, negro y en silencio, en bucle. Se activa dentro del toque de Play (necesario
   para el respaldo) y en el Atril; solo se suelta al cerrar la app. Sin probar todavía en un iPhone real.
@@ -257,6 +271,9 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
 - **Limitador de salida** (24/11/2026, «clics en los graves» del Abandolaos): cuando coinciden palma acentuada + bajo del cajón + «tum» del metrónomo, la suma pasaba de 1 y el audio se
   recortaba (clic). Ahora todo el sonido sale por `out()` en `engine.ts`: un limitador suave (`tanh`, `WaveShaper`) que redondea los picos (máximo ~0,92) y casi no cambia nada por debajo de 0,5.
   Si se añade un sonido nuevo al motor, conectarlo a `this.out()` y no a `ctx.destination`.
+- **Volumen por capa** (22/12/2026): en «Ajustes de sonido» hay un control de volumen para palmas, cajón y metrónomo (`VolumeMixer.tsx`,
+  `src/services/mix.ts`, `hispanapp_mix`; de 10 a 100 %, 100 = mezcla original; solo salen las capas activas). En `engine.ts` cada capa sale por su
+  `this.bus(capa)` y de ahí a `this.out()`; la cuenta previa va directa a `out()`. Un sonido nuevo de una capa se conecta a su `bus`.
 - **Ícono del cajón** (24/11/2026): el emoji 🪘 se cambió por la imagen del cajón de Hispana (`public/cajon-emoji.png`, fondo transparente, 149×192) con el componente `CajonIcon`
   (botón «Cajón» de Ajustes de sonido, «Patrón de cajón» y el título de la partitura del cajón). El 🥁 del perfil y del rol «Percusionista» no se tocó.
 - **Pantalla más minimalista** (24/11/2026): los selectores «Patrón de palmas» y «Patrón de cajón» están dentro de «Ajustes de sonido» (plegado), al final, y se quitaron los textos que explicaban cada
@@ -340,7 +357,11 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [ ] Borrar de `leads` los registros de prueba con emails `@example.com` creados en las pruebas de octubre.
 - [x] Recordar la última sesión y racha de práctica (11/11/2026).
 - [ ] Confirmar con Jordan el tiempo de referencia del metrónomo de Fandangos/Sevillanas (ritmo V).
-- [ ] Modo "Ahora tú" (silenciar palmas y dejar el reloj/click).
+- [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
+- [x] **Cuentas de alumno, paso 1 (hecho; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; Google probado en su iPhone, funciona, y dio el OK. Falta probar Google dentro de la app **guardada** en la pantalla de inicio del iPhone. Lo que hizo falta: (1) activar Google y Email/contraseña en
+  Firebase Authentication y añadir los dominios autorizados; (2) publicar `firestore.rules`; (3) OK de Jordan con Google en su iPhone (la ventana de Google
+  no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Después: paso 2 (práctica por ritmo y «Mi progreso», con aviso de
+  privacidad), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
 - [ ] Plan de marketing y textos de la campaña.
 - [x] Versión en inglés de la app y de las páginas legales (noviembre 2026). Falta: que alguien nativo revise los textos
   y que el abogado revise las páginas legales en inglés.

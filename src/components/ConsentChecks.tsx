@@ -62,14 +62,14 @@ export const ConsentChecks: React.FC<{
       highlight={highlightAccept && !value.accepted}
     >
       {L('Acepto la', 'I accept the')}{' '}
-      <a href={legalUrl('privacy', lang)} target="_blank" rel="noopener" className="text-[#FF6B4A] underline underline-offset-2" onClick={(e) => e.stopPropagation()}>
+      <a href={legalUrl('privacy', lang)} target="_blank" rel="noopener" className="text-white underline underline-offset-2" onClick={(e) => e.stopPropagation()}>
         {L('Política de privacidad', 'Privacy Policy')}
       </a>{' '}
       {L('y los', 'and the')}{' '}
-      <a href={legalUrl('terms', lang)} target="_blank" rel="noopener" className="text-[#FF6B4A] underline underline-offset-2" onClick={(e) => e.stopPropagation()}>
+      <a href={legalUrl('terms', lang)} target="_blank" rel="noopener" className="text-white underline underline-offset-2" onClick={(e) => e.stopPropagation()}>
         {L('Términos y condiciones', 'Terms and Conditions')}
       </a>
-      . <span className="text-[#FF6B4A]">*</span>
+      . <span aria-hidden="true">*</span>
     </CheckRow>
     <CheckRow
       id={`${idPrefix}-marketing`}

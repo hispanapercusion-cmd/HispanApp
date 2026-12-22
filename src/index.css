@@ -216,6 +216,11 @@ body::-webkit-scrollbar {
   background-attachment: fixed;
 }
 
+/* Primera pantalla: fondo liso, sin resplandor de color */
+.splash-plain {
+  background-image: linear-gradient(180deg, #0D1016 0%, #0A0C11 100%);
+}
+
 /* Tarjeta de cristal: borde con brillo arriba a la izquierda y resplandor cálido en la esquina */
 .glass-card {
   position: relative;

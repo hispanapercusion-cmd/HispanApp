@@ -117,7 +117,9 @@ async function verifyStudentCode(code: string): Promise<ProCheckResult> {
 
   try {
     const snap = await getDoc(doc(db, 'codigos_pro', id));
-    if (snap.exists() && snap.data()?.activo !== false) {
+    // El campo se escribe a mano en Firebase: vale «activo» y «Activo» (hay códigos creados con mayúscula)
+    const data = snap.data();
+    if (snap.exists() && data?.activo !== false && data?.Activo !== false) {
       return { ok: true, source: 'alumno' };
     }
     return { ok: false, reason: 'invalid' };

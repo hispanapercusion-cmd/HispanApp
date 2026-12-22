@@ -27,6 +27,8 @@ import { track } from './services/analytics';
 import { hasValidConsent, onConsentChange, saveConsent, CONSENT_VERSION } from './services/consent';
 import { CountMode, PalmaTone, TrainerConfig, ViewMode, UserProfile } from './types';
 import { APP_CONFIG, methodUrl, isChristmasPromo } from './config';
+import { loadMix, saveMix, Mix, MixLayer } from './services/mix';
+import { VolumeMixer } from './components/VolumeMixer';
 import { verifyProCode, ProCheckResult } from './services/pro';
 import { Play, Pause, Lock, CheckCircle2, Maximize2, User, Menu, RotateCcw } from 'lucide-react';
 import { Hint } from './components/Hint';
@@ -35,6 +37,8 @@ import { saveLeadToFirestore } from './services/firebase';
 import { enableKeepAwake, disableKeepAwake, onKeepAwakeChange } from './services/keepAwake';
 import { loadSession, saveSession } from './services/session';
 import { addPracticeSeconds, getPracticeStats, PracticeStats } from './services/practice';
+import { ACCOUNTS_ENABLED, requestSync, setAccountHandlers, startAccount } from './services/account';
+import { AccountCard, AccountModal, AccountNotice, useAccount } from './components/AccountModal';
 import { PracticeStreak } from './components/PracticeStreak';
 
 // Llegada tras una compra:
@@ -183,7 +187,62 @@ export default function App() {
     return () => {
       window.clearInterval(id);
       flush();
+      requestSync();
     };
+  }, [isPlaying]);
+
+  // Cuenta de alumno (opcional): trae lo guardado en la nube y sube lo de este dispositivo
+  const account = useAccount();
+  const [isAccountOpen, setIsAccountOpen] = useState<boolean>(false);
+  // Aviso único «guarda tu racha y tu PRO» para quien ya usaba la app (los nuevos ya eligen en la primera pantalla)
+  const [showAccountNotice, setShowAccountNotice] = useState<boolean>(false);
+  const [accountNoticeSeen, setAccountNoticeSeen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hispanapp_account_notice') === '1';
+    } catch {
+      return true;
+    }
+  });
+  const closeAccountNotice = () => {
+    setShowAccountNotice(false);
+    setAccountNoticeSeen(true);
+    try {
+      localStorage.setItem('hispanapp_account_notice', '1');
+    } catch {
+      // Ignorar
+    }
+  };
+  const [restoredProfile, setRestoredProfile] = useState<UserProfile | null>(null);
+  const activateProRef = useRef<(code: string) => Promise<ProCheckResult>>(null!);
+  useEffect(() => {
+    if (!ACCOUNTS_ENABLED) return;
+    setAccountHandlers({
+      onPractice: () => {
+        setPractice(getPracticeStats());
+        setIsPro(localStorage.getItem('hispanapp_pro') === 'true'); // al cerrar sesión se quita el PRO que vino de la cuenta
+      },
+      onProfile: (p) => {
+        handleProfileSave(p);
+        setRestoredProfile(p);
+      },
+      onProCode: async (code) => (await activateProRef.current(code)).ok,
+    });
+    startAccount();
+    const onVisible = () => requestSync(document.visibilityState === 'hidden');
+    const onOnline = () => requestSync(true);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Guardar también cada 5 minutos mientras se practica
+  useEffect(() => {
+    if (!isPlaying) return;
+    const id = window.setInterval(() => requestSync(), 5 * 60000);
+    return () => window.clearInterval(id);
   }, [isPlaying]);
   // Metrónomo de fondo (activo por defecto; se recuerda en este dispositivo)
   const [metronomeOn, setMetronomeOn] = useState<boolean>(() => {
@@ -228,6 +287,14 @@ export default function App() {
       return true;
     }
   });
+  // Volumen de cada capa (se recuerda)
+  const [mix, setMix] = useState<Mix>(loadMix);
+  const handleMixChange = (layer: MixLayer, value: number) => {
+    const next = { ...mix, [layer]: value };
+    setMix(next);
+    saveMix(next);
+    engineRef.current?.setLayerVolume(layer, value);
+  };
   const savePalmas = (on: boolean) => {
     try {
       localStorage.setItem('hispanapp_palmas', on ? 'on' : 'off');
@@ -401,7 +468,7 @@ export default function App() {
   const anyModalOpenRef = useRef(false);
   anyModalOpenRef.current =
     showSplash || isProModalOpen || isVideoModalOpen || isRegistrationModalOpen || isEditNameOpen ||
-    isFeedbackOpen || isTrainerOpen || isCommunityModalOpen || isTheoryModalOpen || isTourOpen || showInstallWelcome;
+    isFeedbackOpen || isTrainerOpen || isCommunityModalOpen || isTheoryModalOpen || isTourOpen || showInstallWelcome || showAccountNotice;
 
   // Tap tempo state
   const tapTimesRef = useRef<number[]>([]);
@@ -490,6 +557,7 @@ export default function App() {
     engine.setMetronomeEnabled(metronomeOn);
     engine.setPalmasEnabled(palmasOn);
     engine.setCajonEnabled(cajonOn);
+    (Object.keys(mix) as MixLayer[]).forEach((layer) => engine.setLayerVolume(layer, mix[layer]));
 
     engine.setCallbacks(
       (step, cycle, sub) => {
@@ -850,6 +918,8 @@ export default function App() {
     if (result.ok) {
       localStorage.setItem('hispanapp_pro', 'true');
       localStorage.setItem('hispanapp_pro_code', code.trim());
+      localStorage.removeItem('hispanapp_pro_from'); // activado aquí (si viene de la cuenta, account.ts lo vuelve a marcar)
+      requestSync();
       track('pro_activated', { method: result.source });
       // Ojo: activar el PRO NO cuenta como registro. Quien entra con un enlace de acceso en un móvil nuevo
       // tiene que dejar su nombre y su email (registro normal) y la app lo saluda por su nombre.
@@ -859,6 +929,7 @@ export default function App() {
     }
     return result;
   };
+  activateProRef.current = handleActivateProCode;
 
   useEffect(() => {
     if (!ARRIVAL.sessionToken) return;
@@ -1004,7 +1075,7 @@ export default function App() {
   // Primera vez: al terminar la bienvenida, lanzar el recorrido (si no hay otra ventana abierta)
   const windowOpen =
     isProModalOpen || isCommunityModalOpen || isTheoryModalOpen || isTrainerOpen || isVideoModalOpen ||
-    isEditNameOpen || isFeedbackOpen || isRegistrationModalOpen;
+    isEditNameOpen || isAccountOpen || isFeedbackOpen || isRegistrationModalOpen;
   useEffect(() => {
     if (showSplash || isAtrilMode || !consentOk || showInstallWelcome || windowOpen) return;
     let done = false;
@@ -1044,6 +1115,21 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen]);
 
+  // Aviso de las cuentas: una sola vez, con la app en calma (después de la racha y el recorrido) y nunca si ya se puso a practicar
+  const playedRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (isPlaying) playedRef.current = true;
+    if (!ACCOUNTS_ENABLED || accountNoticeSeen || account.status !== 'out' || !isRegistered || playedRef.current) return;
+    if (showSplash || isAtrilMode || !consentOk || showInstallWelcome || windowOpen || isTourOpen || streakToast || isStreakOpen || menuOpen) return;
+    try {
+      if (localStorage.getItem('hispanapp_tour_done') !== 'true') return;
+    } catch {
+      return;
+    }
+    const t = setTimeout(() => setShowAccountNotice(true), 1000);
+    return () => clearTimeout(t);
+  }, [isPlaying, accountNoticeSeen, account.status, isRegistered, showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen, streakToast, isStreakOpen, menuOpen]);
+
   // Si se abre el Atril (por ejemplo al girar el móvil), cerrar el recorrido sin marcarlo como visto
   useEffect(() => {
     if (isAtrilMode && isTourOpen) setIsTourOpen(false);
@@ -1061,6 +1147,8 @@ export default function App() {
     localStorage.setItem('hispanapp_username', newProfile.name);
     localStorage.setItem('hispanapp_registered', 'true');
     setIsRegistered(true);
+    if (ACCOUNTS_ENABLED) closeAccountNotice(); // acaba de elegir en la primera pantalla: no repetírselo
+    requestSync();
   };
 
   return (
@@ -1360,6 +1448,12 @@ export default function App() {
                 </button>
               </div>
             </div>
+              <VolumeMixer
+                mix={mix}
+                active={{ palmas: palmasOn, cajon: cajonActive, metronome: metronomeOn }}
+                onChange={handleMixChange}
+              />
+
               {/* Patrón de palmas (solo en los ritmos que tienen más de uno) */}
               {patternCount(PALMAS_METHOD[rhythmIndex]) > 1 && (
                 <div className="pt-3 space-y-2" data-testid="pattern-picker">
@@ -1776,6 +1870,7 @@ export default function App() {
         <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setIsStreakOpen(false)}>
           <div className="w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
             <PracticeStreak stats={practice} />
+            {ACCOUNTS_ENABLED && <AccountCard onOpen={() => setIsAccountOpen(true)} />}
             <button
               onClick={() => setIsStreakOpen(false)}
               className="w-full py-2.5 rounded-xl btn-3d text-white text-xs font-brand tracking-[0.18em] uppercase font-bold cursor-pointer"
@@ -1848,7 +1943,30 @@ export default function App() {
         profile={userProfile}
         onClose={() => setIsEditNameOpen(false)}
         onSave={handleProfileEdit}
+        onOpenAccount={() => {
+          setIsEditNameOpen(false);
+          setIsAccountOpen(true);
+        }}
       />
+
+      {showAccountNotice && !isAtrilMode && (
+        <AccountNotice
+          onDismiss={closeAccountNotice}
+          onCreate={() => {
+            closeAccountNotice();
+            setIsAccountOpen(true);
+          }}
+        />
+      )}
+
+      {ACCOUNTS_ENABLED && (
+        <AccountModal
+          isOpen={isAccountOpen}
+          onClose={() => setIsAccountOpen(false)}
+          defaultEmail={userProfile?.contact || ''}
+          fromWelcome={showSplash}
+        />
+      )}
 
       {/* Tras una compra en iPhone, guardar la app va PRIMERO (encima del registro): la app guardada tiene su propia
           memoria, así que registrarse en Safari no sirve de nada allí. En el resto, después del registro y la privacidad. */}
@@ -1886,6 +2004,9 @@ export default function App() {
           onActivatePro={handleActivateProCode}
           isPro={isPro}
           fromPurchase={ARRIVAL.fromPurchase}
+          onOpenAccount={() => setIsAccountOpen(true)}
+          restoredProfile={restoredProfile}
+          accountHint={account.status === 'in' ? { name: account.name, email: account.email } : null}
         />
       )}
 

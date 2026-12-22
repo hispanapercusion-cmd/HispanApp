@@ -47,6 +47,41 @@ service cloud.firestore {
                     && shortString(request.resource.data.userAgent, 300);
     }
 
+    // Cuentas de alumno: cada persona solo puede ver, guardar y borrar SU ficha (perfil, práctica y clave PRO).
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function optString(d, field, max) {
+      return !(field in d) || shortString(d[field], max);
+    }
+    function validStudent(d) {
+      return d.keys().hasOnly([
+               'email', 'name', 'contact', 'role', 'level', 'profileUpdatedAt', 'proCode',
+               'devices', 'createdAt', 'updatedAt', 'consentVersion', 'consentAt'
+             ])
+          && d.email == request.auth.token.email
+          && optString(d, 'name', 120)
+          && optString(d, 'contact', 200)
+          && optString(d, 'role', 60)
+          && optString(d, 'level', 40)
+          && optString(d, 'profileUpdatedAt', 40)
+          && optString(d, 'proCode', 100)
+          && optString(d, 'createdAt', 40)
+          && optString(d, 'updatedAt', 40)
+          && optString(d, 'consentVersion', 20)
+          && optString(d, 'consentAt', 40)
+          && d.devices is map && d.devices.size() <= 100;
+    }
+    match /alumnos/{uid} {
+      allow get, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validStudent(request.resource.data);
+    }
+    // Lo mismo para la versión de prueba, sin mezclarse con los alumnos reales
+    match /alumnos_prueba/{uid} {
+      allow get, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validStudent(request.resource.data);
+    }
+
     // Códigos PRO de alumnos: la app solo puede comprobar UN código concreto.
     // No se puede pedir la lista entera ni crear códigos desde la app.
     match /codigos_pro/{codigo} {
