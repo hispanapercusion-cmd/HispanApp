@@ -1,4 +1,5 @@
 import type { Analytics } from 'firebase/analytics';
+import { isTestSite } from './testSite';
 import { app } from './firebase';
 import { getConsent, onConsentChange } from './consent';
 
@@ -57,7 +58,7 @@ function resume() {
 
 /** Llamar una vez al arrancar la app */
 export function initAnalytics() {
-  if (!import.meta.env.PROD) return;
+  if (!import.meta.env.PROD || isTestSite) return;
   if (getConsent()?.analytics) start();
   onConsentChange((c) => {
     if (c?.analytics) {
