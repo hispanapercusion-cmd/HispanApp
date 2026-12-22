@@ -4,7 +4,8 @@
  */
 const KEY = 'hispanapp_practice';
 export const DAY_GOAL_SECONDS = 60;
-const KEEP_DAYS = 120;
+// Diez años (unos 90 KB como mucho): la racha se calcula con estos días, así que borrar antes la cortaría
+const KEEP_DAYS = 3650;
 
 type Days = Record<string, number>;
 

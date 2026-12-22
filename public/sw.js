@@ -31,19 +31,23 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Página principal: red primero, copia guardada si no hay conexión
+  // Páginas: red primero, copia guardada si no hay conexión. Solo la portada se guarda como index.html: las demás
+  // (legales, diagnóstico) van cada una con su dirección, para no sustituir la app por ellas sin conexión.
   if (req.mode === 'navigate') {
+    const scopePath = new URL(self.registration.scope).pathname;
+    const isApp = url.pathname === scopePath || url.pathname === scopePath + 'index.html';
+    const key = isApp ? './index.html' : url.origin + url.pathname;
     event.respondWith(
       fetch(req)
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
+            event.waitUntil(caches.open(CACHE).then((cache) => cache.put(key, copy)));
           }
           return res;
         })
         .catch(() =>
-          caches.match('./index.html').then((cached) => cached || caches.match('./'))
+          caches.match(key).then((cached) => cached || caches.match('./index.html')).then((cached) => cached || Response.error())
         )
     );
     return;

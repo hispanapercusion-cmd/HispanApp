@@ -16,6 +16,8 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   la franja «VERSIÓN DE PRUEBA» y **no envía** registros, opiniones ni estadísticas a Firebase (`src/services/testSite.ts`:
   todo lo que no sea `hispanapp.hispanapercusion.com`). Polar y los códigos de alumno sí funcionan. Flujo: cambio → Jordan
   lo prueba en la dirección de prueba → da el OK → recién entonces se fusiona el PR y llega a la app real.
+  ⚠️ **Todavía no funciona (22/12/2026)**: la compilación falla en Cloudflare. `wrangler versions upload --dry-run` va bien en
+  local, así que hay que mirar el registro y Settings → Build en el panel de Cloudflare (falta captura de Jordan).
 - Antes de cada PR: `npm run lint`, `npm run build` y probar en Chromium (Playwright) con vista móvil
   (390×844, táctil) y portátil (1366×768).
 
@@ -30,7 +32,8 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   (`netlify.toml` existe por si se usa Netlify, pero la publicación oficial es GitHub Pages).
 - **Sin conexión**: `public/sw.js` (service worker, registrado en `src/main.tsx` solo en producción).
   La página va "red primero"; manifest, icono y fuentes, "caché primero". Si se cambia algo del shell,
-  subir la versión de `CACHE` en `sw.js`.
+  subir la versión de `CACHE` en `sw.js`. Solo la portada se guarda como `index.html`; las páginas legales van con su propia
+  dirección (hasta el 22/12/2026 ver la privacidad sustituía la app sin conexión).
 - **Audio**: `src/audio/engine.ts`. Muestras reales de palmas de Jordan en `public/audio/palmas.bin`
   (PCM 16 bits, 44,1 kHz; índice en `src/audio/palmasIndex.ts`). Se descargan en segundo plano durante la
   bienvenida (mientras tanto suena una palma sintetizada) y el service worker las guarda para usar sin conexión.
@@ -158,7 +161,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   velocidad, tipo de palmas, cuenta, vista y cuenta previa. Un ritmo PRO solo se recupera si el PRO sigue activo.
 - **Racha de práctica** (`src/services/practice.ts` + `PracticeStreak`, `hispanapp_practice`): se suman los segundos que
   suena el ritmo; un día cuenta con 1 minuto. Muestra días seguidos, los últimos 7 días y los minutos de la semana.
-  Solo se guarda en el dispositivo (mencionado en la política de privacidad).
+  Solo se guarda en el dispositivo (mencionado en la política de privacidad). Se conservan 10 años de días (antes 120, y la racha se frenaba ahí).
   **Pantalla minimalista** (15/11/2026): la tarjeta de la racha ya no está en la pantalla principal. Al abrir la app
   (sin otra ventana, tras bienvenida/consentimiento/recorrido) sale una **celebración a pantalla completa estilo juego** (`StreakCelebration.tsx`: hoguera animada con llamas que se mueven, chispas, el número que sube contando y «DÍAS DE RACHA»; dura ~5 s o se cierra tocando)
   (solo si la racha es ≥ 1); el contador completo está en Menú → «Mi racha». Los controles de sonido (Cuenta previa,
