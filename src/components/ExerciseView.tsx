@@ -4,7 +4,7 @@ import { useLang } from '../i18n';
 import type { FlamencoAudioEngine } from '../audio/engine';
 import { ExercisePlayer, type ExerciseTick } from '../audio/exercisePlayer';
 import {
-  EXERCISES, FLAM_BEATS, LEVEL_PLUS, otherHand, RESISTANCE_BLOCKS, SUBDIVISION_PATH, SUBDIVISION_REPS, TWELVE, handAt,
+  ENDURANCE_BLOCKS, enduranceAt, EXERCISE_BPM, handAt, isFlam, soniqueteHand, SUBDIVISION_PATH, SUBDIVISION_REPS, TWELVE,
   type ExerciseId, type Hand, type Level,
 } from '../audio/exercises';
 import { disableKeepAwake, enableKeepAwake } from '../services/keepAwake';
@@ -20,13 +20,13 @@ export const exerciseTexts = (id: ExerciseId, L: LFn) =>
     },
     soniquete: {
       name: 'Soniquete',
-      short: L('Una mano y flams sobre el compás de 12.', 'One hand and flams over the 12-beat compás.'),
-      how: L('Una sola mano en todos los tiempos y flams acentuados en 12, 3, 6, 8 y 10. En cada flam se tienen que oír los dos golpes, no uno solo.', 'One hand plays every beat, with accented flams on 12, 3, 6, 8 and 10. In each flam you should hear two strokes, not one.'),
+      short: L('Flams alternados sobre el compás de 12.', 'Alternating flams over the 12-beat compás.'),
+      how: L('La mano que termina el flam repite hasta el siguiente, y ahí cambia. En cada flam se tienen que oír los dos golpes, no uno solo.', 'The hand that ends the flam keeps playing until the next one, then they swap. In each flam you should hear two strokes, not one.'),
     },
     resistencia: {
       name: L('Resistencia', 'Endurance'),
       short: L('1 minuto sin parar y 30 segundos de descanso.', '1 minute non-stop and 30 seconds of rest.'),
-      how: L('Golpes sencillos alternando las manos, 4 por tiempo. La velocidad cambia cada 15 segundos. Hombros y muñecas sueltos.', 'Single strokes, alternating hands, 4 per beat. The speed changes every 15 seconds. Keep shoulders and wrists loose.'),
+      how: L('Golpes sencillos alternando las manos, sin parar. Tú eliges tu velocidad baja, media y alta (la máxima).', 'Single strokes, alternating hands, non-stop. You choose your own low, medium and high (top) speed.'),
     },
   })[id];
 
@@ -66,6 +66,71 @@ const BeatFigure: React.FC<{ n: number; active: number; hands: string[] }> = ({ 
   );
 };
 
+/** Partitura del Soniquete: 12 negras en 4 compases de 3/4, con los flams (nota pequeña) y la mano de cada golpe */
+const SoniqueteScore: React.FC<{ round: number; active: number; letter: (h: Hand) => string }> = ({ round, active, letter }) => (
+  <div className="space-y-1" data-testid="soniquete-score">
+    {[0, 6].map((from) => (
+      <svg key={from} viewBox="0 0 330 122" className="w-full" aria-hidden="true">
+        <line x1="4" x2="326" y1="74" y2="74" stroke="#4b5563" strokeWidth="1.5" />
+        {[4, 180, 326].map((x) => (
+          <line key={x} x1={x} x2={x} y1="56" y2="92" stroke="#6b7280" strokeWidth={from === 6 && x === 326 ? 4 : 1.5} />
+        ))}
+        {from === 0 && (
+          <g fill="#d1d5db" fontFamily="serif" fontWeight="700" fontSize="20" textAnchor="middle">
+            <text x="17" y="72">3</text>
+            <text x="17" y="90">4</text>
+          </g>
+        )}
+        {Array.from({ length: 6 }, (_, k) => {
+          const beat = from + k;
+          const x = 52 + k * 50 + (k > 2 ? 4 : 0);
+          const flam = isFlam(beat);
+          const hand = soniqueteHand(round, beat);
+          const c = beat === active ? '#FF5533' : '#e5e7eb';
+          const soft = beat === active ? '#FF5533' : '#9ca3af';
+          return (
+            <g key={beat} data-beat={TWELVE[beat]} data-hands={`${flam ? (hand === 'D' ? 'I' : 'D') : ''}${hand}`}>
+              <text x={x} y="12" textAnchor="middle" fill={soft} fontSize="12" fontWeight="600">{TWELVE[beat]}</text>
+              {flam && <path d={`M${x - 5} 19 L${x + 6} 23 L${x - 5} 27`} fill="none" stroke={c} strokeWidth="2" />}
+              <rect x={x + 5.5} y="34" width="2" height="39" fill={c} />
+              <ellipse cx={x} cy="74" rx="8" ry="6" transform={`rotate(-20 ${x} 74)`} fill={c} />
+              {flam && (
+                <g>
+                  <ellipse cx={x - 19} cy="74" rx="4.8" ry="3.7" transform={`rotate(-20 ${x - 19} 74)`} fill={c} />
+                  <path d={`M${x - 15} 73 V50 q1 6 6 9 M${x - 20} 63 L${x - 8} 54`} fill="none" stroke={c} strokeWidth="1.4" />
+                  <path d={`M${x - 19} 82 Q${x - 10} 90 ${x - 1} 84`} fill="none" stroke={c} strokeWidth="1.4" />
+                  <text x={x - 17} y="110" textAnchor="middle" fill={soft} fontSize="12" fontWeight="700">{letter(hand === 'D' ? 'I' : 'D')}</text>
+                </g>
+              )}
+              <text x={x} y="110" textAnchor="middle" fill={c} fontSize="17" fontWeight="700">{letter(hand)}</text>
+            </g>
+          );
+        })}
+      </svg>
+    ))}
+  </div>
+);
+
+/** Reloj de la resistencia: el área de color se va vaciando con el giro */
+const EnduranceClock: React.FC<{ left: number; color: string; label: string }> = ({ left, color, label }) => {
+  const a = (1 - left) * 2 * Math.PI;
+  const x = 100 + 92 * Math.sin(a);
+  const y = 100 - 92 * Math.cos(a);
+  return (
+    <svg viewBox="0 0 200 200" className="w-full max-w-[260px] mx-auto block" role="img" aria-label={label} data-testid="endurance-clock" data-left={left.toFixed(3)}>
+      <circle cx="100" cy="100" r="92" fill="#1f2430" />
+      {left > 0.999 ? (
+        <circle cx="100" cy="100" r="92" fill={color} />
+      ) : (
+        <path d={`M100 100 L${x} ${y} A92 92 0 ${left > 0.5 ? 1 : 0} 1 100 8 Z`} fill={color} />
+      )}
+      <line x1="100" y1="100" x2={x} y2={y} stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="100" cy="100" r="58" fill="#0f1218" />
+      <text x="100" y="109" textAnchor="middle" fill="#fff" fontSize={label.length > 6 ? 21 : 28} fontWeight="700">{label}</text>
+    </svg>
+  );
+};
+
 /** Un ejercicio del entrenador: explicación, guía en pantalla y Play */
 export const ExerciseView: React.FC<{
   id: ExerciseId;
@@ -76,14 +141,18 @@ export const ExerciseView: React.FC<{
   onPractice: (seconds: number, done: boolean) => void;
 }> = ({ id, engine, onBack, onClose, onStart, onPractice }) => {
   const { L } = useLang();
-  const info = EXERCISES.find((e) => e.id === id)!;
+  const info = id === 'resistencia' ? null : EXERCISE_BPM[id];
   const text = exerciseTexts(id, L);
-  const [bpm, setBpm] = useState(info.bpm);
-  const [guide, setGuide] = useState(true);
-  const [mainHand, setMainHand] = useState<Hand>('D');
+  const [bpm, setBpm] = useState(info?.bpm ?? 0);
+  // Soniquete va siempre solo con el metrónomo
+  const [guide, setGuide] = useState(id === 'subdivisiones');
   const [playing, setPlaying] = useState(false);
   const [tick, setTick] = useState<ExerciseTick | null>(null);
   const [finished, setFinished] = useState(false);
+  // Resistencia: segundos de reloj (null = sin empezar) y cuenta 3-2-1 en silencio
+  const [clock, setClock] = useState<number | null>(null);
+  const clockRef = useRef(0);
+  const [lead, setLead] = useState(0);
   const player = useRef<ExercisePlayer | null>(null);
 
   const stop = useCallback(() => {
@@ -95,6 +164,12 @@ export const ExerciseView: React.FC<{
     if (playing) return stop();
     enableKeepAwake(); // dentro del toque
     onStart();
+    if (id === 'resistencia') {
+      setClock(clockRef.current);
+      setLead(3);
+      setPlaying(true);
+      return;
+    }
     if (!player.current) {
       player.current = new ExercisePlayer(engine, id, bpm, guide, setTick, () => {
         setPlaying(false);
@@ -111,9 +186,31 @@ export const ExerciseView: React.FC<{
     stop();
     player.current = null;
     setTick(null);
+    clockRef.current = 0;
+    setClock(null);
   };
 
+  // Reloj de la resistencia: al pausar se queda donde está
+  useEffect(() => {
+    if (!playing || id !== 'resistencia') return;
+    const from = performance.now() + 3000;
+    const base = clockRef.current;
+    let frame = 0;
+    const draw = () => {
+      const s = (performance.now() - from) / 1000;
+      setLead(s < 0 ? Math.ceil(-s) : 0);
+      if (s >= 0) {
+        clockRef.current = base + s;
+        setClock(clockRef.current);
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, id]);
+
   const changeBpm = (d: number) => {
+    if (!info) return;
     const v = Math.max(info.min, Math.min(info.max, bpm + d));
     setBpm(v);
     if (player.current) player.current.bpm = v;
@@ -148,7 +245,7 @@ export const ExerciseView: React.FC<{
 
   const s = tick?.section;
   const letter = (h: Hand) => (h === 'D' ? L('D', 'R') : L('I', 'L'));
-  const levelName = (l: Level) => ({ low: L('Bajo', 'Low'), mid: L('Medio', 'Medium'), high: L('Alto', 'High') })[l];
+  const levelName = (l: Level) => ({ low: L('Bajo', 'Low'), mid: L('Medio', 'Medium'), high: L('Alto', 'High'), rest: L('Descanso', 'Rest') })[l];
   const chip = (on: boolean) => `rounded-full text-center font-semibold transition-colors ${on ? 'seg-active text-white' : 'segmented text-gray-400'}`;
 
   let status = '';
@@ -172,55 +269,18 @@ export const ExerciseView: React.FC<{
     status = L(`Vuelta ${(s?.round ?? 0) + 1}`, `Cycle ${(s?.round ?? 0) + 1}`);
     visual = (
       <>
-        <div className="grid grid-cols-6 gap-1.5" data-testid="exercise-now">
-          {TWELVE.map((n, i) => {
-            const flam = FLAM_BEATS.includes(n);
-            const on = !!s && tick!.beat === i;
-            return (
-              <div key={n} className={`rounded-xl py-2 text-center ${on ? 'btn-primary text-white' : flam ? 'sub-card text-white' : 'text-gray-400'}`}>
-                <span className="block text-lg font-bold leading-tight">{n}</span>
-                <span className="block text-[13px] font-semibold leading-tight">
-                  {flam && <small className="text-[10px] align-super mr-px">{letter(otherHand(mainHand))}</small>}
-                  {letter(mainHand)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-        <p className="text-center text-[12px] text-gray-400">{L('Letra pequeña + grande = flam', 'Small + big letter = flam')}</p>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[13px] text-gray-300">{L('Mano principal', 'Main hand')}</span>
-          <div className="flex gap-1.5">
-            {(['D', 'I'] as Hand[]).map((h) => (
-              <button key={h} type="button" onClick={() => setMainHand(h)} aria-pressed={mainHand === h} className={`px-3.5 py-1.5 text-[13px] cursor-pointer ${chip(mainHand === h)}`}>
-                {h === 'D' ? L('Derecha', 'Right') : L('Izquierda', 'Left')}
-              </button>
-            ))}
-          </div>
-        </div>
+        <SoniqueteScore round={s?.round ?? 0} active={s ? tick!.beat : -1} letter={letter} />
+        <p className="text-center text-[12px] text-gray-400">{L('D derecha · I izquierda. La letra pequeña es la primera mano del flam.', 'R right · L left. The small letter is the first hand of the flam.')}</p>
       </>
     );
   } else {
-    const rest = !!s && s.perBeat === 0;
-    const level = RESISTANCE_BLOCKS[rest ? 0 : (s?.part ?? 0)];
-    status = L(`Serie ${(s?.round ?? 0) + 1}`, `Set ${(s?.round ?? 0) + 1}`);
-    visual = (
-      <>
-        <div className="text-center" data-testid="exercise-now">
-          <p className="text-xl font-bold">{rest ? L('Descanso', 'Rest') : levelName(level)}</p>
-          <p className="text-6xl font-bold tabular-nums leading-tight">{tick?.left ?? 15}</p>
-          <p className="text-[13px] text-gray-400">
-            {rest ? L('Suelta las manos', 'Shake out your hands') : `${s?.bpm ?? bpm + LEVEL_PLUS[level]} BPM · ${letter(s ? handAt(s, tick!.beat, tick!.hit) : 'D')}`}
-          </p>
-        </div>
-        <div className="grid grid-cols-5 gap-1" aria-hidden="true">
-          {[...RESISTANCE_BLOCKS.map(levelName), L('Pausa', 'Rest')].map((name, i) => (
-            <span key={i} className={`py-1 text-[11.5px] ${chip(!!s && s.part === i)}`}>{name}</span>
-          ))}
-        </div>
-      </>
-    );
+    const now = enduranceAt(clock ?? 0);
+    const { level } = ENDURANCE_BLOCKS[now.part];
+    status = L(`Serie ${now.round + 1}`, `Set ${now.round + 1}`);
+    visual = <EnduranceClock left={now.left} color={level === 'rest' ? '#7DD3FC' : '#F0592F'} label={levelName(level)} />;
   }
+  const count = playing ? lead || tick?.countIn : 0;
+  const started = !!tick || clock !== null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
@@ -242,13 +302,14 @@ export const ExerciseView: React.FC<{
             {finished ? L('¡Sesión completa! 10 repeticiones', 'Session complete! 10 reps') : status}
           </p>
           {visual}
-          {tick?.countIn && playing && (
-            <div className="absolute inset-0 !m-0 rounded-2xl bg-black/80 flex items-center justify-center text-7xl font-bold" data-testid="exercise-countin">{tick.countIn}</div>
+          {!!count && (
+            <div className="absolute inset-0 !m-0 rounded-2xl bg-black/80 flex items-center justify-center text-7xl font-bold" data-testid="exercise-countin">{count}</div>
           )}
         </div>
 
+        {info && (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[13px] text-gray-300">{id === 'resistencia' ? L('Velocidad baja', 'Low speed') : L('Velocidad', 'Speed')}</span>
+          <span className="text-[13px] text-gray-300">{L('Velocidad', 'Speed')}</span>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => changeBpm(-info.step)} disabled={bpm <= info.min} aria-label={L('Bajar velocidad', 'Slower')} className="w-9 h-9 rounded-full btn-3d flex items-center justify-center disabled:opacity-35 cursor-pointer">
               <Minus className="w-4 h-4" />
@@ -259,17 +320,20 @@ export const ExerciseView: React.FC<{
             </button>
           </div>
         </div>
+        )}
 
+        {id === 'subdivisiones' && (
         <label className="flex items-center justify-between gap-3 cursor-pointer">
           <span className="text-[13px] text-gray-300">{L('Escuchar los golpes', 'Hear the strokes')}</span>
           <input type="checkbox" checked={guide} onChange={changeGuide} className="w-5 h-5 accent-[#E84A27]" />
         </label>
+        )}
 
         <button type="button" onClick={toggle} className="w-full py-3 rounded-2xl btn-primary text-white font-bold flex items-center justify-center gap-2 cursor-pointer">
           {playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
-          {playing ? L('Pausar', 'Pause') : tick ? L('Seguir', 'Resume') : L('Empezar', 'Start')}
+          {playing ? L('Pausar', 'Pause') : started ? L('Seguir', 'Resume') : L('Empezar', 'Start')}
         </button>
-        {!playing && tick && (
+        {!playing && started && (
           <button type="button" onClick={restart} className="w-full text-[13px] text-gray-300 underline cursor-pointer">{L('Volver a empezar', 'Start over')}</button>
         )}
       </div>

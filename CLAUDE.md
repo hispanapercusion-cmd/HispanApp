@@ -303,9 +303,10 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   la app es ahora 270 BPM** (antes 250; en `App.tsx`, `engine.ts` y `session.ts`).
 - **Ejercicios del entrenador** (23/12/2026, pedidos por Jordan; en la ventana 🥁💪, que ahora se llama «Entrenamiento», PRO): `src/audio/exercises.ts` (qué suena en cada tiempo),
   `exercisePlayer.ts` (lo toca; al pausar retoma el tramo desde su comienzo) y `ExerciseView.tsx`. (1) **Subdivisiones**: pulso fijo, D/I, un compás de 4 de cada figura (negras →
-  fusas → negras = 11 compases), 10 repeticiones; 60 BPM por defecto. (2) **Soniquete**: compás de 12, una mano en cada tiempo y flams en 12, 3, 6, 8 y 10 (nota pequeña 35 ms antes); sin fin. (3) **Resistencia**:
-  bajo → medio → bajo → alto (15 s cada uno) + 30 s de descanso, se repite; semicorcheas. Bajo/medio/alto se interpretó como **velocidad** (80 / 100 / 120 BPM; medio +20 y alto +40 sobre la baja): por
-  confirmar con Jordan, junto con el compás por figura y los flams con un golpe por tiempo. Suenan con los agudos del cajón del ritmo I (se pueden quitar: «Escuchar los golpes») y el metrónomo. El tiempo cuenta para
+  fusas → negras = 11 compases), 10 repeticiones; 60 BPM por defecto. (2) **Soniquete** (corregido por Jordan el mismo día): compás de 12 en **partitura** (4 compases de 3/4) con flams en 12, 3, 6, 8 y 10 que **alternan**:
+  el flam D→I deja la izquierda repitiendo hasta el siguiente flam, que va I→D, y así (`soniqueteHand`; como son 5 flams, la vuelta siguiente empieza con la otra mano). Suena **solo el metrónomo**. (3) **Resistencia**:
+  un **reloj en silencio y sin BPM** (cada alumno sabe su velocidad baja, media y alta): área naranja que se vacía en un giro de 15 s (Bajo · Medio · Bajo · Alto) y celeste de 30 s (Descanso), con el nombre en el centro;
+  se repite y al pausar queda donde está. Subdivisiones suena con los agudos del cajón del ritmo I (se pueden quitar: «Escuchar los golpes»). El tiempo cuenta para
   la racha, no para «Mi progreso» por ritmo. Girar el teléfono con el entrenador abierto no abre el Atril.
 - **Metrónomo de fondo** (botón "⏱️ Metrónomo", activo por defecto, se recuerda en `hispanapp_metronome`):
   `scheduleMetronome` en `engine.ts` da un "tac" en cada tiempo con número en la cuenta y un "tum" grave en los

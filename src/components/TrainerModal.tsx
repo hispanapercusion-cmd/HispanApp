@@ -174,7 +174,7 @@ export const TrainerModal: React.FC<TrainerModalProps> = ({
 
         <div className="space-y-2">
           <h4 className="text-[12px] text-gray-400">{L('Ejercicios', 'Exercises')}</h4>
-          {EXERCISES.map(({ id }, i) => {
+          {EXERCISES.map((id, i) => {
             const t = exerciseTexts(id, L);
             return (
               <button

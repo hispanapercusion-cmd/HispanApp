@@ -1,4 +1,4 @@
-import { hitsAt, sectionAt, type ExerciseId, type Section } from './exercises';
+import { sectionAt, type MetronomeExerciseId, type Section } from './exercises';
 import type { ExerciseOutput, FlamencoAudioEngine } from './engine';
 
 export interface ExerciseTick {
@@ -6,7 +6,6 @@ export interface ExerciseTick {
   section?: Section;
   beat: number;
   hit: number;
-  left?: number; // segundos que quedan del bloque
 }
 
 interface Cue extends ExerciseTick {
@@ -31,7 +30,7 @@ export class ExercisePlayer {
 
   constructor(
     private engine: FlamencoAudioEngine,
-    private id: ExerciseId,
+    private id: MetronomeExerciseId,
     public bpm: number,
     public guide: boolean,
     private onTick: (t: ExerciseTick) => void,
@@ -71,11 +70,11 @@ export class ExercisePlayer {
         out.click(this.next, this.countIn === 1);
         this.cues.push({ time: this.next, countIn: this.countIn, beat: 0, hit: 0 });
         this.countIn--;
-        this.next += 60 / (sectionAt(this.id, this.resumeAt, this.bpm)?.bpm ?? this.bpm);
+        this.next += 60 / this.bpm;
         continue;
       }
       if (!this.section || this.beat >= this.section.beats) {
-        this.section = sectionAt(this.id, this.section ? this.section.index + 1 : this.resumeAt, this.bpm);
+        this.section = sectionAt(this.id, this.section ? this.section.index + 1 : this.resumeAt);
         this.beat = 0;
         if (!this.section) {
           this.endTime = this.next;
@@ -83,17 +82,13 @@ export class ExercisePlayer {
         }
       }
       const s = this.section;
-      const seconds = 60 / (s.bpm ?? this.bpm);
-      const rest = s.perBeat === 0;
-      if (!rest) out.tick(this.next, this.beat % (this.id === 'soniquete' ? 12 : 4) === 0);
-      else if (this.beat >= s.beats - 3) out.click(this.next, this.beat === s.beats - 1);
-      const hits = hitsAt(this.id, s, this.beat, seconds);
-      if (this.guide) hits.forEach((h) => out.hit(this.next + h.at, h.gain));
-      const left = s.seconds ? s.seconds - this.beat * seconds : undefined;
-      const onBeat = hits.filter((h) => h.at >= 0);
-      (onBeat.length ? onBeat : [{ at: 0 }]).forEach((h, hit) =>
-        this.cues.push({ time: this.next + h.at, section: s, beat: this.beat, hit, left: left === undefined ? undefined : left - h.at })
-      );
+      const seconds = 60 / this.bpm;
+      out.tick(this.next, this.beat === 0);
+      for (let hit = 0; hit < s.perBeat; hit++) {
+        const time = this.next + (hit * seconds) / s.perBeat;
+        if (this.guide) out.hit(time, hit === 0 ? 0.9 : 0.55);
+        this.cues.push({ time, section: s, beat: this.beat, hit });
+      }
       this.next += seconds;
       this.beat++;
     }
@@ -107,11 +102,10 @@ export class ExercisePlayer {
     while (this.cues.length && this.cues[0].time <= now + 0.015) cue = this.cues.shift();
     if (cue) {
       if (cue.section) this.resumeAt = cue.section.index;
-      const left = cue.left === undefined ? undefined : Math.max(1, Math.ceil(cue.left - 0.01));
-      const key = `${cue.countIn}|${cue.section?.index}|${cue.beat}|${cue.hit}|${left}`;
+      const key = `${cue.countIn}|${cue.section?.index}|${cue.beat}|${cue.hit}`;
       if (key !== this.lastTick) {
         this.lastTick = key;
-        this.onTick({ countIn: cue.countIn, section: cue.section, beat: cue.beat, hit: cue.hit, left });
+        this.onTick({ countIn: cue.countIn, section: cue.section, beat: cue.beat, hit: cue.hit });
       }
     }
     if (this.endTime && now >= this.endTime) {
