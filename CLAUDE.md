@@ -182,7 +182,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   ya empezó a practicar ni a los nuevos.
   Se probó con el emulador de Firebase: compilar con `VITE_FIREBASE_EMULATOR=1` y `firebase emulators:start --only auth,firestore`.
 - **Mi progreso** (23/12/2026; `src/services/progress.ts`, `ProgressModal.tsx`; en el menú sustituye a «Mi racha» y la incluye): últimos 7 días comparados con los 7 anteriores, y
-  minutos y velocidad máxima por ritmo. La velocidad cuenta solo si se mantiene **1 minuto seguido** (`createSpeedTracker`: la menor del último minuto). Se guarda en
+  minutos y velocidad máxima por ritmo (en la app real desde el 23/12/2026, PR #71). La velocidad cuenta solo si se mantiene **1 minuto seguido** (`createSpeedTracker`: la menor del último minuto). Se guarda en
   `hispanapp_progress` (`{r1: {s: segundos, b: BPM}}`) y, con cuenta, en `progress.{idDispositivo}` de la ficha (se suman los dispositivos; copia de los demás en
   `hispanapp_progress_others`). Empieza a contar desde esta versión (los minutos anteriores solo están por día). Las cuentas con `consentVersion` anterior a 2026-12-23 ven
   un aviso único («Nuevo: Mi progreso») y hasta entonces eso no se sube. ⚠️ Las reglas de Firestore con el campo `progress` se publican **antes** de fusionar: sin ellas
@@ -300,6 +300,12 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   sube 5 BPM, hasta 180 BPM»). Valores por defecto: +5 BPM cada 4 vueltas hasta 180. **Desde el 23/11 se quitaron los valores rápidos de la
   subida y de las vueltas** (solo − / + y el número); el máximo conserva valores rápidos 100·120·150·180·270. **El tope general de tempo de
   la app es ahora 270 BPM** (antes 250; en `App.tsx`, `engine.ts` y `session.ts`).
+- **Ejercicios del entrenador** (23/12/2026, pedidos por Jordan; en la ventana 🥁💪, que ahora se llama «Entrenamiento», PRO): `src/audio/exercises.ts` (qué suena en cada tiempo),
+  `exercisePlayer.ts` (lo toca; al pausar retoma el tramo desde su comienzo) y `ExerciseView.tsx`. (1) **Subdivisiones**: pulso fijo, D/I, un compás de 4 de cada figura (negras →
+  fusas → negras = 11 compases), 10 repeticiones; 60 BPM por defecto. (2) **Soniquete**: compás de 12, una mano en cada tiempo y flams en 12, 3, 6, 8 y 10 (nota pequeña 35 ms antes); sin fin. (3) **Resistencia**:
+  bajo → medio → bajo → alto (15 s cada uno) + 30 s de descanso, se repite; semicorcheas. Bajo/medio/alto se interpretó como **velocidad** (80 / 100 / 120 BPM; medio +20 y alto +40 sobre la baja): por
+  confirmar con Jordan, junto con el compás por figura y los flams con un golpe por tiempo. Suenan con los agudos del cajón del ritmo I (se pueden quitar: «Escuchar los golpes») y el metrónomo. El tiempo cuenta para
+  la racha, no para «Mi progreso» por ritmo. Girar el teléfono con el entrenador abierto no abre el Atril.
 - **Metrónomo de fondo** (botón "⏱️ Metrónomo", activo por defecto, se recuerda en `hispanapp_metronome`):
   `scheduleMetronome` en `engine.ts` da un "tac" en cada tiempo con número en la cuenta y un "tum" grave en los
   tiempos de `metroDownbeats` del ritmo, definidos por Jordan (6/11/2026): compás de 12 (I) y Seguiriyas (II) solo en el
@@ -366,8 +372,7 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
 - [x] **Cuentas de alumno, paso 1 (hecho; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; Google probado en su iPhone, funciona, y dio el OK. También funciona dentro de la app **guardada** en la pantalla de inicio del iPhone (probado por Jordan). Lo que hizo falta: (1) activar Google y Email/contraseña en
   Firebase Authentication y añadir los dominios autorizados; (2) publicar `firestore.rules`; (3) OK de Jordan con Google en su iPhone (la ventana de Google
-  no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Paso 2 («Mi progreso», 23/12/2026) hecho,
-  en prueba. Después: que Jordan pueda ver qué ritmos se practican más (hoy solo ficha por ficha en Firestore), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
+  no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Paso 2 («Mi progreso», 23/12/2026) hecho. Después: que Jordan pueda ver qué ritmos se practican más (hoy solo ficha por ficha en Firestore), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
 - [ ] Plan de marketing y textos de la campaña.
 - [x] Versión en inglés de la app y de las páginas legales (noviembre 2026). Falta: que alguien nativo revise los textos
   y que el abogado revise las páginas legales en inglés.

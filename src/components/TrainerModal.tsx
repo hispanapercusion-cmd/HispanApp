@@ -2,12 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { TrainerConfig } from '../types';
 import { X, TrendingUp, Zap, Minus, Plus } from 'lucide-react';
 import { useLang } from '../i18n';
+import { EXERCISES, type ExerciseId } from '../audio/exercises';
+import type { FlamencoAudioEngine } from '../audio/engine';
+import { ExerciseView, exerciseTexts } from './ExerciseView';
 
 interface TrainerModalProps {
   isOpen: boolean;
   onClose: () => void;
   config: TrainerConfig;
   onChange: (config: TrainerConfig) => void;
+  engine: FlamencoAudioEngine | null;
+  /** Antes de que suene un ejercicio: parar el ritmo */
+  onExerciseStart: (id: ExerciseId) => void;
+  onPractice: (seconds: number, done: boolean) => void;
 }
 
 // Campo numérico que se puede borrar y volver a escribir con comodidad (también en el celular):
@@ -115,13 +122,35 @@ export const TrainerModal: React.FC<TrainerModalProps> = ({
   onClose,
   config,
   onChange,
+  engine,
+  onExerciseStart,
+  onPractice,
 }) => {
   const { L } = useLang();
+  const [exercise, setExercise] = useState<ExerciseId | null>(null);
+  const close = () => {
+    setExercise(null);
+    onClose();
+  };
   if (!isOpen) return null;
+
+  if (exercise && engine) {
+    return (
+      <ExerciseView
+        key={exercise}
+        id={exercise}
+        engine={engine}
+        onBack={() => setExercise(null)}
+        onClose={close}
+        onStart={() => onExerciseStart(exercise)}
+        onPractice={onPractice}
+      />
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="modal-panel rounded-3xl max-w-sm w-full p-6 shadow-2xl text-white space-y-5">
+      <div className="modal-panel rounded-3xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl text-white space-y-5" data-testid="trainer-modal">
         <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-[#E84A27]/15 text-[#E84A27]">
@@ -131,11 +160,11 @@ export const TrainerModal: React.FC<TrainerModalProps> = ({
               <span className="font-brand text-[10px] tracking-[0.25em] uppercase text-[#E84A27] font-bold block">
                 HispanApp Trainer
               </span>
-              <h3 className="font-serif text-lg font-bold leading-tight">{L('Entrenador Progresivo', 'Progressive trainer')}</h3>
+              <h3 className="font-serif text-lg font-bold leading-tight">{L('Entrenamiento', 'Training')}</h3>
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={close}
             className="icon-btn btn-3d text-gray-400 hover:text-white"
             title={L('Cerrar', 'Close')}
           >
@@ -143,9 +172,30 @@ export const TrainerModal: React.FC<TrainerModalProps> = ({
           </button>
         </div>
 
-        <p className="text-xs text-gray-300 font-serif leading-relaxed italic">
-          {L('Entrena la constancia del compás y las palmas aumentando la velocidad automáticamente de forma progresiva.', 'Train a steady compás and palmas: the speed goes up automatically, step by step.')}
-        </p>
+        <div className="space-y-2">
+          <h4 className="text-[12px] text-gray-400">{L('Ejercicios', 'Exercises')}</h4>
+          {EXERCISES.map(({ id }, i) => {
+            const t = exerciseTexts(id, L);
+            return (
+              <button
+                key={id}
+                type="button"
+                data-testid={`exercise-${id}`}
+                onClick={() => setExercise(id)}
+                className="w-full sub-card rounded-2xl p-3.5 flex items-center gap-3 text-left cursor-pointer hover:brightness-125 transition"
+              >
+                <span className="font-serif font-bold text-gray-400 w-4 shrink-0 text-center">{i + 1}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold">{t.name}</span>
+                  <span className="block text-[12px] text-gray-400 leading-snug">{t.short}</span>
+                </span>
+                <span aria-hidden="true" className="text-gray-400">›</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <h4 className="text-[12px] text-gray-400 !mb-2">{L('Velocidad progresiva', 'Progressive speed')}</h4>
 
         <div className="space-y-3.5 text-sm">
           {/* Toggle Enabled */}
@@ -208,7 +258,7 @@ export const TrainerModal: React.FC<TrainerModalProps> = ({
         </div>
 
         <button
-          onClick={onClose}
+          onClick={close}
           className="w-full py-3 rounded-2xl btn-primary text-white text-xs font-brand tracking-[0.2em] uppercase font-bold cursor-pointer"
         >
           {L('Aplicar y Continuar', 'Apply and continue')}

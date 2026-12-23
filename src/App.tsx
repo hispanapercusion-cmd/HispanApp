@@ -486,6 +486,9 @@ export default function App() {
   const [isCommunityModalOpen, setIsCommunityModalOpen] = useState<boolean>(false);
   const [isTheoryModalOpen, setIsTheoryModalOpen] = useState<boolean>(false);
 
+  const trainerOpenRef = useRef(false);
+  trainerOpenRef.current = isTrainerOpen;
+
   // ¿Hay alguna ventana abierta encima de la app? (para no reaccionar a los atajos de teclado)
   const anyModalOpenRef = useRef(false);
   anyModalOpenRef.current =
@@ -699,6 +702,8 @@ export default function App() {
       if (orientation === lastOrientationRef.current) return;
       lastOrientationRef.current = orientation;
       if (!isTouchDevice()) return;
+      // Girar el teléfono durante un ejercicio del entrenador no debe cortarlo
+      if (trainerOpenRef.current && orientation === 'landscape') return;
       setIsAtrilMode(orientation === 'landscape');
     };
 
@@ -1052,10 +1057,10 @@ export default function App() {
     {
       target: 'entrenador',
       icon: '🥁',
-      title: L('Entrenador progresivo', 'Progressive trainer'),
+      title: L('Entrenamiento', 'Training'),
       text: isPro
-        ? L('Sube la velocidad sola cada pocas vueltas para que ganes soltura sin parar a tocar botones.', 'It raises the speed by itself every few cycles, so you build fluency without stopping to press buttons.')
-        : L('Sube la velocidad sola cada pocas vueltas para que ganes soltura. Es una función de la versión PRO.', 'It raises the speed by itself every few cycles so you build fluency. It is a PRO feature.'),
+        ? L('Ejercicios de técnica guiados (subdivisiones, soniquete y resistencia) y la velocidad progresiva, que sube sola cada pocas vueltas.', 'Guided technique exercises (subdivisions, soniquete and endurance) and progressive speed, which goes up by itself every few cycles.')
+        : L('Ejercicios de técnica guiados y velocidad progresiva, que sube sola cada pocas vueltas. Es una función de la versión PRO.', 'Guided technique exercises and progressive speed, which goes up by itself every few cycles. It is a PRO feature.'),
     },
     {
       target: 'atril',
@@ -1245,7 +1250,7 @@ export default function App() {
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
                   : 'btn-3d text-gray-200 hover:text-white'
               }`}
-              title={isPro ? L('Entrenador Progresivo de Velocidad', 'Progressive speed trainer') : L('Entrenador Progresivo (Función Alumno PRO)', 'Progressive trainer (PRO feature)')}
+              title={isPro ? L('Entrenamiento: ejercicios y velocidad', 'Training: exercises and speed') : L('Entrenamiento (función PRO)', 'Training (PRO feature)')}
             >
               <span className="relative flex h-1.5 w-1.5">
                 {trainerConfig.enabled && (
@@ -1901,6 +1906,15 @@ export default function App() {
         onClose={() => setIsTrainerOpen(false)}
         config={trainerConfig}
         onChange={setTrainerConfig}
+        engine={engineRef.current}
+        onExerciseStart={(id) => {
+          if (isPlaying) togglePlay();
+          track('start_exercise', { exercise: id });
+        }}
+        onPractice={(seconds, done) => {
+          setPractice(addPracticeSeconds(seconds));
+          if (done) requestSync();
+        }}
       />
 
       <CommunityModal
