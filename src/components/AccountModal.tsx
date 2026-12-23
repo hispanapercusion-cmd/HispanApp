@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { X, Cloud, LogOut } from 'lucide-react';
+import { X, Cloud, LogOut, ChartNoAxesColumn } from 'lucide-react';
 import { useLang } from '../i18n';
 import { legalUrl } from '../config';
 import { track } from '../services/analytics';
@@ -152,7 +152,7 @@ export const AccountModal: React.FC<Props> = ({ isOpen, onClose, defaultEmail = 
                 }}
               >
                 <p className="text-[13px] text-[#FFB4A2] leading-relaxed">
-                  {L('Se borrará la cuenta y todo lo guardado en ella: racha, perfil y clave PRO. No se puede deshacer. Lo de este dispositivo se queda aquí.', 'The account and everything saved in it will be deleted: streak, profile and PRO key. This cannot be undone. What is on this device stays here.')}{' '}
+                  {L('Se borrará la cuenta y todo lo guardado en ella: racha, progreso, perfil y clave PRO. No se puede deshacer. Lo de este dispositivo se queda aquí.', 'The account and everything saved in it will be deleted: streak, progress, profile and PRO key. This cannot be undone. What is on this device stays here.')}{' '}
                   {account.isGoogle
                     ? L('Google te pedirá confirmar.', 'Google will ask you to confirm.')
                     : L('Escribe tu contraseña para confirmar.', 'Type your password to confirm.')}
@@ -202,7 +202,7 @@ export const AccountModal: React.FC<Props> = ({ isOpen, onClose, defaultEmail = 
               )}
             </div>
             <p className="text-[11.5px] text-gray-500 leading-relaxed">
-              {L('Al crear una cuenta aceptas que guardemos en ella tu nombre, tu email, tus días de práctica y tu clave PRO. Puedes borrarla cuando quieras.', 'By creating an account you agree that we store your name, email, practice days and PRO key in it. You can delete it at any time.')}{' '}
+              {L('Al crear una cuenta aceptas que guardemos en ella tu nombre, tu email, tu práctica (días, ritmos y velocidad) y tu clave PRO. Puedes borrarla cuando quieras.', 'By creating an account you agree that we store your name, email, practice (days, rhythms and speed) and PRO key in it. You can delete it at any time.')}{' '}
               <a href={legalUrl('privacy', lang)} target="_blank" rel="noopener" className="underline underline-offset-2">{L('Política de privacidad', 'Privacy Policy')}</a>
             </p>
           </>
@@ -263,7 +263,7 @@ export const WelcomeSignIn: React.FC<{ onOpenEmail: () => void; /** «Seguir sin
             {L('Seguir sin cuenta', 'Continue without an account')}
           </button>
           <p className="text-[11.5px] text-gray-400 leading-relaxed text-center">
-            {L('Tu cuenta guarda tu nombre, email, racha y clave PRO.', 'Your account stores your name, email, streak and PRO key.')}{' '}
+            {L('Tu cuenta guarda tu nombre, email, práctica y clave PRO.', 'Your account stores your name, email, practice and PRO key.')}{' '}
             <a href={legalUrl('privacy', lang)} target="_blank" rel="noopener" className="underline underline-offset-2">{L('Privacidad', 'Privacy')}</a>
           </p>
         </>
@@ -276,29 +276,36 @@ export const WelcomeSignIn: React.FC<{ onOpenEmail: () => void; /** «Seguir sin
   );
 };
 
-/** Aviso único para quien ya usaba la app antes de que existieran las cuentas */
-export const AccountNotice: React.FC<{ onCreate: () => void; onDismiss: () => void }> = ({ onCreate, onDismiss }) => {
-  const { L } = useLang();
+/** Avisos que salen una sola vez: «account» a quien ya usaba la app antes de las cuentas; «progress» a las cuentas anteriores a «Mi progreso» */
+export const AccountNotice: React.FC<{ kind: 'account' | 'progress'; onAccept: () => void; onDismiss: () => void }> = ({ kind, onAccept, onDismiss }) => {
+  const { lang, L } = useLang();
+  const progress = kind === 'progress';
+  const Icon = progress ? ChartNoAxesColumn : Cloud;
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-black/75 backdrop-blur-sm animate-fadeIn">
-      <div role="dialog" aria-modal="true" aria-labelledby="account-notice-title" data-testid="account-notice" className="modal-panel rounded-3xl max-w-sm w-full p-6 text-white text-center space-y-4">
-        <Cloud className="w-8 h-8 mx-auto text-gray-200" aria-hidden="true" />
+      <div role="dialog" aria-modal="true" aria-labelledby="account-notice-title" data-testid={`${kind}-notice`} className="modal-panel rounded-3xl max-w-sm w-full p-6 text-white text-center space-y-4">
+        <Icon className="w-8 h-8 mx-auto text-gray-200" aria-hidden="true" />
         <div className="space-y-2">
-          <h3 id="account-notice-title" className="font-serif font-bold text-xl leading-tight">{L('Nuevo: guarda tu racha y tu PRO', 'New: save your streak and your PRO')}</h3>
+          <h3 id="account-notice-title" className="font-serif font-bold text-xl leading-tight">
+            {progress ? L('Nuevo: Mi progreso', 'New: My progress') : L('Nuevo: guarda tu racha y tu PRO', 'New: save your streak and your PRO')}
+          </h3>
           <p className="text-sm text-gray-300 leading-relaxed">
-            {L('Crea tu cuenta gratis y no los pierdas si cambias de celular.', 'Create your free account and keep them if you change phones.')}
+            {progress
+              ? L('Mira cuánto practicas cada ritmo y a qué velocidad llegas. Desde ahora también se guarda en tu cuenta.', 'See how much you practise each rhythm and how fast you get. From now on it is also saved in your account.')
+              : L('Crea tu cuenta gratis y no los pierdas si cambias de celular.', 'Create your free account and keep them if you change phones.')}
+            {progress && <> <a href={legalUrl('privacy', lang)} target="_blank" rel="noopener" className="underline underline-offset-2">{L('Privacidad', 'Privacy')}</a></>}
           </p>
         </div>
         <div className="space-y-1.5">
-          <button type="button" onClick={onCreate} className="w-full py-3 rounded-xl btn-primary text-sm font-bold cursor-pointer">{L('Crear mi cuenta', 'Create my account')}</button>
-          <button type="button" onClick={onDismiss} className="w-full py-3 text-sm text-gray-300 hover:text-white cursor-pointer">{L('Ahora no', 'Not now')}</button>
+          <button type="button" onClick={onAccept} className="w-full py-3 rounded-xl btn-primary text-sm font-bold cursor-pointer">{progress ? L('Ver mi progreso', 'See my progress') : L('Crear mi cuenta', 'Create my account')}</button>
+          <button type="button" onClick={onDismiss} className="w-full py-3 text-sm text-gray-300 hover:text-white cursor-pointer">{progress ? L('Entendido', 'Got it') : L('Ahora no', 'Not now')}</button>
         </div>
       </div>
     </div>
   );
 };
 
-/** Acceso a la cuenta desde Tu perfil y Mi racha */
+/** Acceso a la cuenta desde Tu perfil y Mi progreso */
 export const AccountCard: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
   const { L } = useLang();
   const account = useAccount();

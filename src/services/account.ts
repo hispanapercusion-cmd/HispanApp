@@ -14,20 +14,24 @@ import { app, db } from './firebase';
 import { isTestSite } from './testSite';
 import { L, getLang } from '../i18n';
 import { clearPractice, mergeOwnDays, setOtherDays, type Days } from './practice';
+import { clearProgress, mergeOwnProgress, setOtherProgress } from './progress';
 import type { UserFlamencoLevel, UserFlamencoRole, UserProfile } from '../types';
 
 // Publicadas con el OK de Jordan (22/12/2026). En false, las cuentas solo se ven en la versión de prueba.
 const ACCOUNTS_LIVE = true;
 export const ACCOUNTS_ENABLED: boolean = ACCOUNTS_LIVE || isTestSite || import.meta.env.DEV;
 
-/** Versión del aviso que se acepta al crear la cuenta */
-const ACCOUNT_CONSENT = '2026-12-22';
+/** Versión del aviso que se acepta al crear la cuenta. Desde la 2026-12-23 incluye la práctica por ritmo («Mi progreso»): a las
+ *  cuentas anteriores se les avisa una vez y, hasta entonces, eso no se sube. */
+const ACCOUNT_CONSENT = '2026-12-23';
 
 // La versión de prueba usa su propia colección para no mezclar datos con los alumnos reales
 const COLLECTION = isTestSite || import.meta.env.DEV ? 'alumnos_prueba' : 'alumnos';
 const UID_KEY = 'hispanapp_account_uid';
 const DEVICE_KEY = 'hispanapp_device';
 const PRO_FROM_KEY = 'hispanapp_pro_from';
+/** uid de la cuenta que ya conoce el aviso de «Mi progreso» */
+const PROGRESS_OK_KEY = 'hispanapp_progress_ok';
 const TIMEOUT_MS = 12000;
 
 export interface AccountState {
@@ -39,6 +43,8 @@ export interface AccountState {
   /** Hora del último guardado correcto */
   lastSync: number | null;
   syncError: 'offline' | 'other' | null;
+  /** Cuenta creada antes de «Mi progreso»: hay que avisar de que la práctica por ritmo se guarda en ella */
+  progressNotice: boolean;
 }
 
 const store = {
@@ -65,7 +71,7 @@ const store = {
   },
 };
 
-const OUT: AccountState = { status: 'out', email: '', name: '', isGoogle: false, syncing: false, lastSync: null, syncError: null };
+const OUT: AccountState = { status: 'out', email: '', name: '', isGoogle: false, syncing: false, lastSync: null, syncError: null, progressNotice: false };
 let state: AccountState = ACCOUNTS_ENABLED && store.get(UID_KEY) ? { ...OUT, status: 'loading' } : OUT;
 const listeners = new Set<() => void>();
 const patchState = (p: Partial<AccountState>) => {
@@ -157,6 +163,8 @@ interface CloudDoc {
   proCode?: string;
   devices?: Record<string, Days>;
   createdAt?: string;
+  consentVersion?: string;
+  progress?: Record<string, unknown>;
 }
 
 async function doSync(user: User) {
@@ -172,6 +180,7 @@ async function doSync(user: User) {
       if (code === 'auth/user-not-found' || code === 'auth/user-token-expired') {
         store.del(UID_KEY);
         setOtherDays({});
+  setOtherProgress([]);
         await signOut(ensureAuth());
         handlers?.onPractice();
         return;
@@ -191,12 +200,20 @@ async function doSync(user: User) {
     for (const [day, s] of Object.entries(days || {})) if (typeof s === 'number') others[day] = (others[day] || 0) + s;
   }
   setOtherDays(others);
+
+  // Práctica por ritmo: igual, cada dispositivo guarda la suya. Solo se sube si la cuenta ya conoce el aviso.
+  const knowsProgress = !snap.exists() || (cloud.consentVersion || '') >= ACCOUNT_CONSENT || store.get(PROGRESS_OK_KEY) === user.uid;
+  const ownProgress = knowsProgress ? mergeOwnProgress(cloud.progress?.[me]) : null;
+  if (knowsProgress) setOtherProgress(Object.entries(cloud.progress || {}).filter(([id]) => id !== me).map(([, p]) => p));
+  patchState({ progressNotice: !knowsProgress });
   handlers?.onPractice();
 
   // 2. Perfil: al entrar por primera vez manda el de la cuenta; después, el más reciente
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = { email: user.email || '', updatedAt: now, devices: { [me]: own } };
-  if (!snap.exists()) Object.assign(patch, { createdAt: now, consentVersion: ACCOUNT_CONSENT, consentAt: now });
+  if (ownProgress) patch.progress = { [me]: ownProgress };
+  if (!snap.exists()) patch.createdAt = now;
+  if (knowsProgress && (cloud.consentVersion || '') < ACCOUNT_CONSENT) Object.assign(patch, { consentVersion: ACCOUNT_CONSENT, consentAt: now });
   const local = localProfile();
   const cloudWins = !!cloud.name && (!local || firstTime || (cloud.profileUpdatedAt || '') > (local.updatedAt || ''));
   if (cloudWins) {
@@ -271,6 +288,14 @@ export function requestSync(now = false) {
   }, wait);
 }
 
+/** El alumno ya vio el aviso de «Mi progreso»: desde ahora la práctica por ritmo también se guarda en su cuenta */
+export function acceptProgressNotice() {
+  const user = auth?.currentUser;
+  if (user) store.set(PROGRESS_OK_KEY, user.uid);
+  patchState({ progressNotice: false });
+  requestSync(true);
+}
+
 /** Navegador interno de Instagram, Facebook o TikTok: ahí Google no deja entrar */
 export const isInAppBrowser = (): boolean =>
   typeof navigator !== 'undefined' && /Instagram|FBAN|FBAV|FB_IAB|BytedanceWebview|musical_ly|TikTok/i.test(navigator.userAgent);
@@ -319,6 +344,7 @@ export async function signOutAccount() {
   await forgetSession();
   // La práctica ya está en la cuenta: se quita de aquí para que no pase a otra persona que entre en este dispositivo
   clearPractice();
+  clearProgress();
   if (store.get(PRO_FROM_KEY) === 'account') {
     ['hispanapp_pro', 'hispanapp_pro_code', PRO_FROM_KEY].forEach(store.del);
   }
@@ -352,6 +378,7 @@ export async function deleteAccount(password: string) {
   store.del(UID_KEY);
   store.del(PRO_FROM_KEY); // el PRO de este dispositivo se queda: la clave comprada sigue siendo del alumno
   setOtherDays({});
+  setOtherProgress([]);
   handlers?.onPractice();
 }
 

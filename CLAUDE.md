@@ -168,7 +168,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   Solo se guarda en el dispositivo (mencionado en la política de privacidad). Se conservan 10 años de días (antes 120, y la racha se frenaba ahí).
   **Pantalla minimalista** (15/11/2026): la tarjeta de la racha ya no está en la pantalla principal. Al abrir la app
   (sin otra ventana, tras bienvenida/consentimiento/recorrido) sale una **celebración a pantalla completa estilo juego** (`StreakCelebration.tsx`: hoguera animada con llamas que se mueven, chispas, el número que sube contando y «DÍAS DE RACHA»; dura ~5 s o se cierra tocando)
-  (solo si la racha es ≥ 1); el contador completo está en Menú → «Mi racha». Los controles de sonido (Cuenta previa,
+  (solo si la racha es ≥ 1); el contador completo está en Menú → «Mi progreso». Los controles de sonido (Cuenta previa,
   Palmas, Metrónomo, Cuenta, tipo de palmas) están plegados en «⚙️ Ajustes de sonido» (se despliegan despacio, ~0,55 s, con alto animado `grid-rows 0fr→1fr`; el menú ☰ también entra suave y sus opciones aparecen escalonadas) y se quitó el selector desplegable
   de ritmos (repetía los botones I–VIII).
 - **Cuentas de alumno** (opcionales; `src/services/account.ts`, `AccountModal.tsx`): Google o email + contraseña (Firebase Authentication). Activadas para todos
@@ -176,11 +176,17 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   `devices.{idDispositivo}.{día}: segundos`. Cada dispositivo guarda solo SUS segundos (`hispanapp_practice`) y el total es la suma; los de los demás se
   copian en `hispanapp_practice_others`: así no se pisan ni se cuentan dos veces. Se guarda al parar, al salir de la app y cada 5 min (mínimo 30 s entre
   guardados). La clave PRO de la cuenta se comprueba de verdad al activarla en otro dispositivo. Al cerrar sesión se quita de aquí la práctica (está en la
-  nube) y el PRO si vino de la cuenta. Entradas: Tu perfil, Mi racha y la **primera pantalla** (`WelcomeSignIn`, pedido por Jordan el 22/12/2026: solo el logo, «Continuar con Google», «Continuar con email» y «Seguir sin cuenta», que despliega el formulario de siempre; sin textos ni naranja de más; con perfil
+  nube) y el PRO si vino de la cuenta. Entradas: Tu perfil, Mi progreso y la **primera pantalla** (`WelcomeSignIn`, pedido por Jordan el 22/12/2026: solo el logo, «Continuar con Google», «Continuar con email» y «Seguir sin cuenta», que despliega el formulario de siempre; sin textos ni naranja de más; con perfil
   guardado se salta el registro; con cuenta nueva se rellenan nombre y email y solo queda aceptar la privacidad, rol y nivel).
   **Aviso único** (`AccountNotice`, `hispanapp_account_notice`): a quien ya usaba la app le sale una vez, tras la racha, «Nuevo: guarda tu racha y tu PRO»; no sale si
   ya empezó a practicar ni a los nuevos.
   Se probó con el emulador de Firebase: compilar con `VITE_FIREBASE_EMULATOR=1` y `firebase emulators:start --only auth,firestore`.
+- **Mi progreso** (23/12/2026; `src/services/progress.ts`, `ProgressModal.tsx`; en el menú sustituye a «Mi racha» y la incluye): últimos 7 días comparados con los 7 anteriores, y
+  minutos y velocidad máxima por ritmo. La velocidad cuenta solo si se mantiene **1 minuto seguido** (`createSpeedTracker`: la menor del último minuto). Se guarda en
+  `hispanapp_progress` (`{r1: {s: segundos, b: BPM}}`) y, con cuenta, en `progress.{idDispositivo}` de la ficha (se suman los dispositivos; copia de los demás en
+  `hispanapp_progress_others`). Empieza a contar desde esta versión (los minutos anteriores solo están por día). Las cuentas con `consentVersion` anterior a 2026-12-23 ven
+  un aviso único («Nuevo: Mi progreso») y hasta entonces eso no se sube. ⚠️ Las reglas de Firestore con el campo `progress` se publican **antes** de fusionar: sin ellas
+  falla el guardado de las cuentas.
 - **Pantalla encendida** (`src/services/keepAwake.ts`): Wake Lock del navegador y, si no existe o el sistema lo
   niega, respaldo con un vídeo diminuto, negro y en silencio, en bucle. Se activa dentro del toque de Play (necesario
   para el respaldo) y en el Atril; solo se suelta al cerrar la app. Sin probar todavía en un iPhone real.
@@ -360,8 +366,8 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
 - [x] **Cuentas de alumno, paso 1 (hecho; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; Google probado en su iPhone, funciona, y dio el OK. También funciona dentro de la app **guardada** en la pantalla de inicio del iPhone (probado por Jordan). Lo que hizo falta: (1) activar Google y Email/contraseña en
   Firebase Authentication y añadir los dominios autorizados; (2) publicar `firestore.rules`; (3) OK de Jordan con Google en su iPhone (la ventana de Google
-  no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Después: paso 2 (práctica por ritmo y «Mi progreso», con aviso de
-  privacidad), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
+  no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Paso 2 («Mi progreso», 23/12/2026) hecho,
+  en prueba. Después: que Jordan pueda ver qué ritmos se practican más (hoy solo ficha por ficha en Firestore), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
 - [ ] Plan de marketing y textos de la campaña.
 - [x] Versión en inglés de la app y de las páginas legales (noviembre 2026). Falta: que alguien nativo revise los textos
   y que el abogado revise las páginas legales en inglés.
