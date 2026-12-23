@@ -1,4 +1,4 @@
-import { sectionAt, type MetronomeExerciseId, type Section } from './exercises';
+import { isFlam, sectionAt, type MetronomeExerciseId, type Section } from './exercises';
 import type { ExerciseOutput, FlamencoAudioEngine } from './engine';
 
 export interface ExerciseTick {
@@ -83,7 +83,8 @@ export class ExercisePlayer {
       }
       const s = this.section;
       const seconds = 60 / this.bpm;
-      out.tick(this.next, this.beat === 0);
+      // Grave en los acentos del compás de 12 (los flams), como en el reloj; en Subdivisiones, en el 1
+      out.tick(this.next, this.id === 'soniquete' ? isFlam(this.beat) : this.beat === 0);
       for (let hit = 0; hit < s.perBeat; hit++) {
         const time = this.next + (hit * seconds) / s.perBeat;
         if (this.guide) out.hit(time, hit === 0 ? 0.9 : 0.55);

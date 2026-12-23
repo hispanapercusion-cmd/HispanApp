@@ -1603,7 +1603,7 @@ export default function App() {
               <div className="w-full flex items-center justify-center gap-6 pt-2 border-t border-white/[0.04] text-[12px] text-gray-400 font-sans">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#E84A27] inline-block shadow-[0_0_6px_rgba(232,74,39,0.5)]" /> {L('Acento', 'Accent')} (&gt;)
-                  <Hint text={L('Los círculos naranjas son los acentos: las palmas que suenan más fuertes.', 'Orange circles are the accents: the claps that sound louder.')} />
+                  <Hint text={L('Los círculos rojos son los acentos: ahí el metrónomo suena grave. En los demás números suena agudo.', 'Red circles are the accents: the metronome sounds low there. On the other numbers it sounds high.')} />
                 </span>
               </div>
               {viewMode === 'clock' && <div className="w-full">

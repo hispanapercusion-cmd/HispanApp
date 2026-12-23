@@ -386,7 +386,7 @@ export class FlamencoAudioEngine {
     return this.bpm;
   }
 
-  /** Metrónomo de fondo: un "tac" en cada tiempo y un "tum" grave en el primer tiempo del ritmo */
+  /** Metrónomo de fondo: un "tac" en cada número del reloj y un "tum" grave en los círculos rojos */
   public setMetronomeEnabled(enabled: boolean) {
     this.metronomeEnabled = enabled;
   }
@@ -624,9 +624,8 @@ export class FlamencoAudioEngine {
     this.synthesizeClick(time, isLastCount);
   }
 
-  // Metrónomo de fondo: suena al empezar cada tiempo que tiene número en la cuenta (en Seguiriyas, solo
-  // los 5 pulsos). En los tiempos de referencia del ritmo (metroDownbeats, por defecto el primero) el golpe
-  // es más grave y fuerte: "tum, tac, tac, tac…". Así se ubica el 1 aunque la palma calle en ese tiempo.
+  // Metrónomo de fondo: suena en cada número del reloj (en Seguiriyas, sus 5 pulsos). En los círculos rojos
+  // (clockAccents) el golpe es grave, "tum"; en el resto, "tac". Una sola lista: lo que se ve es lo que suena.
   private scheduleMetronome(stepIdx: number, time: number) {
     if (!this.ctx || !this.metronomeEnabled) return;
     const spb = this.rhythm.stepsPerBeat || 1;
@@ -634,7 +633,7 @@ export class FlamencoAudioEngine {
     const beat = stepIdx / spb;
     const label = this.rhythm.countsPhon[beat];
     if (label === undefined || label === '·') return;
-    const strong = (this.rhythm.metroDownbeats ?? [0]).includes(beat);
+    const strong = this.rhythm.clockAccents.includes(beat);
     this.synthesizeMetronomeTick(time, strong);
   }
 
@@ -644,7 +643,7 @@ export class FlamencoAudioEngine {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = strong ? 'triangle' : 'sine';
-    // "tum" grave para la referencia, "tac" agudo y corto para el resto de tiempos
+    // "tum" grave para los círculos rojos, "tac" agudo y corto para el resto de tiempos
     osc.frequency.setValueAtTime(strong ? 560 : 1500, t);
     osc.frequency.exponentialRampToValueAtTime(strong ? 380 : 1150, t + (strong ? 0.07 : 0.025));
     const peak = strong ? 0.42 : 0.17;

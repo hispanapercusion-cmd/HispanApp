@@ -309,11 +309,10 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   se repite y al pausar queda donde está. Subdivisiones suena con los agudos del cajón del ritmo I (se pueden quitar: «Escuchar los golpes»). El tiempo cuenta para
   la racha, no para «Mi progreso» por ritmo. Girar el teléfono con el entrenador abierto no abre el Atril.
 - **Metrónomo de fondo** (botón "⏱️ Metrónomo", activo por defecto, se recuerda en `hispanapp_metronome`):
-  `scheduleMetronome` en `engine.ts` da un "tac" en cada tiempo con número en la cuenta y un "tum" grave en los
-  tiempos de `metroDownbeats` del ritmo, definidos por Jordan (6/11/2026): compás de 12 (I) y Seguiriyas (II) solo en el
-  primero; Bulería (III) y Jaleos/Abandolaos (IV) en el 12 y el 6; Tangos (VI) y Tientos (VII) en el 1 de cada compás
-  `[0, 4]`; Tanguillos (VIII) en los dos 1 `[0, 2]`; Fandangos/Sevillanas (V) solo en el primero (sin confirmar).
-  En Seguiriyas el tac suena solo en sus 5 pulsos. Ritmo I lleva acentos en 12, 3, 6, 8 y 10 (partitura y sonido).
+  `scheduleMetronome` en `engine.ts` suena en **cada número del reloj**: "tum" **grave en los círculos rojos** (`clockAccents`) y "tac" agudo en el resto. Regla única para
+  todos los ritmos, pedida por Jordan el 23/12/2026 (antes había una lista aparte, `metroDownbeats`, ya quitada). Para cambiar dónde suena grave se cambia `clockAccents`, y
+  cambia también el círculo. Grave: I 12·3·6·8·10; II sus 5 pulsos (todos); III y IV 12 y 6; V los cuatro 1 y el 2 del último compás; VI 2 y 4; VII 1 y 3; VIII los 4 tiempos (todos).
+  El Soniquete del entrenador sigue la misma regla (grave en los flams).
 - **Dinámica de las palmas** (`ACCENT_GAIN` 1,3 / `NORMAL_GAIN` 0,7 en `engine.ts`): los acentos suenan bastante más
   fuertes que el resto para que se note el groove (las muestras llegan al 65 % de la escala: no saturan).
 - **Método LRDF a la venta** (7/11/2026): en Lemon Squeezy, un producto por idioma (`METHOD_URL_ES` / `METHOD_URL_EN`
@@ -370,7 +369,7 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [ ] Activar Google Analytics en Firebase si no está activado (Configuración del proyecto → Integraciones).
 - [ ] Borrar de `leads` los registros de prueba con emails `@example.com` creados en las pruebas de octubre.
 - [x] Recordar la última sesión y racha de práctica (11/11/2026).
-- [ ] Confirmar con Jordan el tiempo de referencia del metrónomo de Fandangos/Sevillanas (ritmo V).
+- [x] Metrónomo de Fandangos/Sevillanas (ritmo V): resuelto con la regla de los círculos rojos (23/12/2026).
 - [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
 - [x] **Cuentas de alumno, paso 1 (hecho; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; Google probado en su iPhone, funciona, y dio el OK. También funciona dentro de la app **guardada** en la pantalla de inicio del iPhone (probado por Jordan). Lo que hizo falta: (1) activar Google y Email/contraseña en
   Firebase Authentication y añadir los dominios autorizados; (2) publicar `firestore.rules`; (3) OK de Jordan con Google en su iPhone (la ventana de Google
