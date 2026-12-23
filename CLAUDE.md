@@ -109,6 +109,9 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   Registro: casilla obligatoria + novedades y estadísticas opcionales; a quien ya estaba registrado se le
   muestra un aviso único (`ConsentGateModal`). Tu perfil → "Privacidad y datos": cambiar opciones,
   pedir borrado por email y borrar los datos del dispositivo.
+- **Origen de los registros** (23/12/2026; `src/services/arrival.ts`): la primera vez que alguien entra con etiquetas `utm_` en la dirección
+  (anuncios, bio, ManyChat) se guarda `fuente/medio/campaña` en `hispanapp_arrival` y se suma al `source` de cada lead (`onboarding_splash|meta/paid/app-gratis`,
+  máximo 60 caracteres, como piden las reglas). Sirve para medir el anuncio de enero a la app gratis. No hace falta tocar `firestore.rules`.
 - **Estadísticas** (`src/services/analytics.ts`): Firebase Analytics solo si el alumno las permite y solo en
   producción. Eventos: sign_up, select_rhythm, play, open_pro_modal, click_checkout, pro_activated,
   open_community/vocabulary/video/trainer/atril, tour_closed, feedback_sent, install_prompt/steps, install_welcome.

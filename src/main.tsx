@@ -7,8 +7,12 @@ import { flushPendingLeads } from './services/firebase';
 import { listenForInstallPrompt } from './services/install';
 import { initAnalytics } from './services/analytics';
 import { isTestSite } from './services/testSite';
+import { captureArrival } from './services/arrival';
 
 declare const __BUILD_TIME__: string;
+
+// Guardar de dónde llegó la persona (utm_ del anuncio, la bio…) antes de que la app limpie la dirección
+captureArrival();
 
 // El aviso de instalación puede llegar muy pronto: escucharlo antes de montar la app
 listenForInstallPrompt();
