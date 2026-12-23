@@ -182,6 +182,10 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   **Aviso único** (`AccountNotice`, `hispanapp_account_notice`): a quien ya usaba la app le sale una vez, tras la racha, «Nuevo: guarda tu racha y tu PRO»; no sale si
   ya empezó a practicar ni a los nuevos.
   Se probó con el emulador de Firebase: compilar con `VITE_FIREBASE_EMULATOR=1` y `firebase emulators:start --only auth,firestore`.
+- **Aviso del descuento de diciembre** (23/12/2026; `PromoNotice.tsx`, `hispanapp_promo_2026`): «PRO a 14,99 USD hasta el 31 de diciembre», una sola vez, a quien ya
+  estaba registrado y no tiene PRO (los recién llegados lo ven la próxima vez que abran). Deja de salir solo al terminar la campaña (`isChristmasPromo()`). Tiene «Ya lo compré:
+  activar mi PRO». Solo sale **un aviso cada vez que se abre la app**: primero este, y el de las cuentas o «Mi progreso» la vez siguiente. En la versión de prueba hay que abrirla con
+  `?gratis`. Datos del 23/12: 366 registros, 98 aceptan novedades, 19 compras con PRO.
 - **Mi progreso** (23/12/2026; `src/services/progress.ts`, `ProgressModal.tsx`; en el menú sustituye a «Mi racha» y la incluye): últimos 7 días comparados con los 7 anteriores, y
   minutos y velocidad máxima por ritmo (en la app real desde el 23/12/2026, PR #71). La velocidad cuenta solo si se mantiene **1 minuto seguido** (`createSpeedTracker`: la menor del último minuto). Se guarda en
   `hispanapp_progress` (`{r1: {s: segundos, b: BPM}}`) y, con cuenta, en `progress.{idDispositivo}` de la ficha (se suman los dispositivos; copia de los demás en
