@@ -35,6 +35,7 @@ import { Hint } from './components/Hint';
 import { ProgressModal } from './components/ProgressModal';
 import { addRhythmPractice, createSpeedTracker, getProgress, type Progress } from './services/progress';
 import { StreakCelebration } from './components/StreakCelebration';
+import { PromoNotice } from './components/PromoNotice';
 import { saveLeadToFirestore } from './services/firebase';
 import { enableKeepAwake, disableKeepAwake, onKeepAwakeChange } from './services/keepAwake';
 import { loadSession, saveSession } from './services/session';
@@ -227,6 +228,9 @@ export default function App() {
       // Ignorar
     }
   };
+  // Aviso único del descuento de diciembre, para quien ya usaba la app y no tiene PRO
+  const [showPromo, setShowPromo] = useState<boolean>(false);
+  const [wasRegistered] = useState<boolean>(isRegistered); // los recién llegados lo ven la próxima vez que abran
   const closeNotice = () => {
     if (account.status === 'in') {
       setShowAccountNotice(false);
@@ -493,7 +497,7 @@ export default function App() {
   const anyModalOpenRef = useRef(false);
   anyModalOpenRef.current =
     showSplash || isProModalOpen || isVideoModalOpen || isRegistrationModalOpen || isEditNameOpen ||
-    isFeedbackOpen || isTrainerOpen || isCommunityModalOpen || isTheoryModalOpen || isTourOpen || showInstallWelcome || showAccountNotice;
+    isFeedbackOpen || isTrainerOpen || isCommunityModalOpen || isTheoryModalOpen || isTourOpen || showInstallWelcome || showAccountNotice || showPromo;
 
   // Tap tempo state
   const tapTimesRef = useRef<number[]>([]);
@@ -1142,21 +1146,39 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen]);
 
-  // Aviso de las cuentas: una sola vez, con la app en calma (después de la racha y el recorrido) y nunca si ya se puso a practicar
+  // Avisos únicos (descuento de diciembre y cuentas): con la app en calma (después de la racha y el recorrido), nunca si ya
+  // se puso a practicar y solo uno cada vez que se abre la app. El descuento va primero porque caduca.
   const playedRef = useRef<boolean>(false);
+  const noticeShownRef = useRef<boolean>(false);
   useEffect(() => {
     if (isPlaying) playedRef.current = true;
-    const due = account.status === 'in' ? account.progressNotice : account.status === 'out' && !accountNoticeSeen && isRegistered;
-    if (!ACCOUNTS_ENABLED || !due || playedRef.current) return;
-    if (showSplash || isAtrilMode || !consentOk || showInstallWelcome || windowOpen || isTourOpen || streakToast || isStreakOpen || menuOpen) return;
+    if (playedRef.current || noticeShownRef.current || account.status === 'loading') return;
+    if (showSplash || isAtrilMode || !consentOk || showInstallWelcome || purchaseChecking || windowOpen || isTourOpen || streakToast || isStreakOpen || menuOpen) return;
+    let promoDue = !isPro && wasRegistered && !ARRIVAL.fromPurchase && isChristmasPromo();
     try {
       if (localStorage.getItem('hispanapp_tour_done') !== 'true') return;
+      if (localStorage.getItem('hispanapp_promo_2026') === '1') promoDue = false;
     } catch {
       return;
     }
-    const t = setTimeout(() => setShowAccountNotice(true), 1000);
+    const accountDue = ACCOUNTS_ENABLED && (account.status === 'in' ? account.progressNotice : !accountNoticeSeen && isRegistered);
+    if (!promoDue && !accountDue) return;
+    const t = setTimeout(() => {
+      noticeShownRef.current = true;
+      if (!promoDue) {
+        setShowAccountNotice(true);
+        return;
+      }
+      setShowPromo(true);
+      track('promo_shown');
+      try {
+        localStorage.setItem('hispanapp_promo_2026', '1');
+      } catch {
+        // Ignorar
+      }
+    }, 1000);
     return () => clearTimeout(t);
-  }, [isPlaying, accountNoticeSeen, account.status, account.progressNotice, isRegistered, showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen, streakToast, isStreakOpen, menuOpen]);
+  }, [isPlaying, isPro, wasRegistered, purchaseChecking, accountNoticeSeen, account.status, account.progressNotice, isRegistered, showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen, streakToast, isStreakOpen, menuOpen]);
 
   // Si se abre el Atril (por ejemplo al girar el móvil), cerrar el recorrido sin marcarlo como visto
   useEffect(() => {
@@ -1976,6 +1998,17 @@ export default function App() {
           setIsAccountOpen(true);
         }}
       />
+
+      {showPromo && !isPro && !isAtrilMode && (
+        <PromoNotice
+          onDismiss={() => setShowPromo(false)}
+          onHaveIt={() => {
+            setShowPromo(false);
+            setProModalPurchased(true);
+            setIsProModalOpen(true);
+          }}
+        />
+      )}
 
       {showAccountNotice && !isAtrilMode && (
         <AccountNotice
