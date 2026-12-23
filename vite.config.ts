@@ -7,6 +7,12 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     base: './',
+    // Fecha y hora de esta versión (hora de Argentina): se ve en la franja de la versión de prueba
+    define: {
+      __BUILD_TIME__: JSON.stringify(
+        new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+      ),
+    },
     plugins: [react(), tailwindcss(), viteSingleFile()],
     build: {
       minify: true,
