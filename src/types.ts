@@ -36,12 +36,8 @@ export interface RhythmDefinition {
   has12CountToggle: boolean;
   countsPhon: string[];
   countsTrad: string[];
+  /** Tiempos con círculo rojo en el reloj; ahí el metrónomo suena grave (en los demás números, agudo) */
   clockAccents: number[];
-  /**
-   * Metrónomo de fondo: tiempos (índice de tiempo, desde 0) donde suena el golpe grave de referencia.
-   * Por defecto solo el primero del ritmo completo ([0]).
-   */
-  metroDownbeats?: number[];
   stepsPerBeat: number;
   steps: PalmaHit[];
   /** Patrón de cajón (mismos pasos que las palmas: uno por corchea). Alterna mano derecha (D) e izquierda (I). */

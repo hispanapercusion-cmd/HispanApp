@@ -13,8 +13,9 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
 - **Versión de prueba (desde el 6/12/2026, ya hay compradores)**: cada push a la rama de trabajo se publica solo en una
   copia de prueba de Cloudflare (Worker `hispanapp`, Workers Builds conectado al repo; config en `wrangler.jsonc`). La
   dirección sale en el comentario del bot de Cloudflare en el PR (alias de la rama en `*.workers.dev`). Ahí la app muestra
-  la franja «VERSIÓN DE PRUEBA» y **no envía** registros, opiniones ni estadísticas a Firebase (`src/services/testSite.ts`:
-  todo lo que no sea `hispanapp.hispanapercusion.com`). Polar y los códigos de alumno sí funcionan. Flujo: cambio → Jordan
+  la franja «PRUEBA · fecha y hora de la versión · PRO» (sirve para saber si Jordan tiene abierta una versión vieja) y **no envía** registros, opiniones ni estadísticas a Firebase (`src/services/testSite.ts`:
+  todo lo que no sea `hispanapp.hispanapercusion.com`). Polar y los códigos de alumno sí funcionan. **Siempre está en PRO** (23/12/2026, pedido por
+  Jordan; `applyTestPro()`); para verla sin PRO, añadir `?gratis` a la dirección. Flujo: cambio → Jordan
   lo prueba en la dirección de prueba → da el OK → recién entonces se fusiona el PR y llega a la app real.
   ⚠️ **Cada push tiene su propia dirección** (`https://<8 letras>-hispanapp.hispanapercusion.workers.dev`) y las viejas siguen abiertas con la versión
   vieja: antes de pasarle el enlace a Jordan, comprobar en el comentario del bot que el **commit** es el que tiene que probar. Cada dirección empieza con la
@@ -182,7 +183,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   ya empezó a practicar ni a los nuevos.
   Se probó con el emulador de Firebase: compilar con `VITE_FIREBASE_EMULATOR=1` y `firebase emulators:start --only auth,firestore`.
 - **Mi progreso** (23/12/2026; `src/services/progress.ts`, `ProgressModal.tsx`; en el menú sustituye a «Mi racha» y la incluye): últimos 7 días comparados con los 7 anteriores, y
-  minutos y velocidad máxima por ritmo. La velocidad cuenta solo si se mantiene **1 minuto seguido** (`createSpeedTracker`: la menor del último minuto). Se guarda en
+  minutos y velocidad máxima por ritmo (en la app real desde el 23/12/2026, PR #71). La velocidad cuenta solo si se mantiene **1 minuto seguido** (`createSpeedTracker`: la menor del último minuto). Se guarda en
   `hispanapp_progress` (`{r1: {s: segundos, b: BPM}}`) y, con cuenta, en `progress.{idDispositivo}` de la ficha (se suman los dispositivos; copia de los demás en
   `hispanapp_progress_others`). Empieza a contar desde esta versión (los minutos anteriores solo están por día). Las cuentas con `consentVersion` anterior a 2026-12-23 ven
   un aviso único («Nuevo: Mi progreso») y hasta entonces eso no se sube. ⚠️ Las reglas de Firestore con el campo `progress` se publican **antes** de fusionar: sin ellas
@@ -300,12 +301,18 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   sube 5 BPM, hasta 180 BPM»). Valores por defecto: +5 BPM cada 4 vueltas hasta 180. **Desde el 23/11 se quitaron los valores rápidos de la
   subida y de las vueltas** (solo − / + y el número); el máximo conserva valores rápidos 100·120·150·180·270. **El tope general de tempo de
   la app es ahora 270 BPM** (antes 250; en `App.tsx`, `engine.ts` y `session.ts`).
+- **Ejercicios del entrenador** (23/12/2026, pedidos por Jordan; en la ventana 🥁💪, que ahora se llama «Entrenamiento», PRO): `src/audio/exercises.ts` (qué suena en cada tiempo),
+  `exercisePlayer.ts` (lo toca; al pausar retoma el tramo desde su comienzo) y `ExerciseView.tsx`. (1) **Subdivisiones**: pulso fijo, D/I, un compás de 4 de cada figura (negras →
+  fusas → negras = 11 compases), 10 repeticiones; 60 BPM por defecto. (2) **Soniquete** (corregido por Jordan el mismo día): compás de 12 en **partitura** (4 compases de 3/4) con flams en 12, 3, 6, 8 y 10 que **alternan**:
+  el flam D→I deja la izquierda repitiendo hasta el siguiente flam, que va I→D, y así (`soniqueteHand`; como son 5 flams, la vuelta siguiente empieza con la otra mano). Suena **solo el metrónomo**. (3) **Resistencia**:
+  un **reloj en silencio y sin BPM** (cada alumno sabe su velocidad baja, media y alta): área naranja que se vacía en un giro de 15 s (Bajo · Medio · Bajo · Alto) y celeste de 30 s (Descanso), con el nombre en el centro;
+  se repite y al pausar queda donde está. Subdivisiones suena con los agudos del cajón del ritmo I (se pueden quitar: «Escuchar los golpes»). El tiempo cuenta para
+  la racha, no para «Mi progreso» por ritmo. Girar el teléfono con el entrenador abierto no abre el Atril.
 - **Metrónomo de fondo** (botón "⏱️ Metrónomo", activo por defecto, se recuerda en `hispanapp_metronome`):
-  `scheduleMetronome` en `engine.ts` da un "tac" en cada tiempo con número en la cuenta y un "tum" grave en los
-  tiempos de `metroDownbeats` del ritmo, definidos por Jordan (6/11/2026): compás de 12 (I) y Seguiriyas (II) solo en el
-  primero; Bulería (III) y Jaleos/Abandolaos (IV) en el 12 y el 6; Tangos (VI) y Tientos (VII) en el 1 de cada compás
-  `[0, 4]`; Tanguillos (VIII) en los dos 1 `[0, 2]`; Fandangos/Sevillanas (V) solo en el primero (sin confirmar).
-  En Seguiriyas el tac suena solo en sus 5 pulsos. Ritmo I lleva acentos en 12, 3, 6, 8 y 10 (partitura y sonido).
+  `scheduleMetronome` en `engine.ts` suena en **cada número del reloj**: "tum" **grave en los círculos rojos** (`clockAccents`) y "tac" agudo en el resto. Regla única para
+  todos los ritmos, pedida por Jordan el 23/12/2026 (antes había una lista aparte, `metroDownbeats`, ya quitada). Para cambiar dónde suena grave se cambia `clockAccents`, y
+  cambia también el círculo. Grave: I 12·3·6·8·10; II sus 5 pulsos (todos); III y IV 12 y 6; V los cuatro 1 y el 2 del último compás; VI 2 y 4; VII 1 y 3; VIII el 1 de cada compás (el 2 va en blanco).
+  El Soniquete del entrenador sigue la misma regla (grave en los flams).
 - **Dinámica de las palmas** (`ACCENT_GAIN` 1,3 / `NORMAL_GAIN` 0,7 en `engine.ts`): los acentos suenan bastante más
   fuertes que el resto para que se note el groove (las muestras llegan al 65 % de la escala: no saturan).
 - **Método LRDF a la venta** (7/11/2026): en Lemon Squeezy, un producto por idioma (`METHOD_URL_ES` / `METHOD_URL_EN`
@@ -362,12 +369,11 @@ una compra real con Lemon), 23/11 (congelar cambios y preparar campaña), 30/11 
 - [ ] Activar Google Analytics en Firebase si no está activado (Configuración del proyecto → Integraciones).
 - [ ] Borrar de `leads` los registros de prueba con emails `@example.com` creados en las pruebas de octubre.
 - [x] Recordar la última sesión y racha de práctica (11/11/2026).
-- [ ] Confirmar con Jordan el tiempo de referencia del metrónomo de Fandangos/Sevillanas (ritmo V).
+- [x] Metrónomo de Fandangos/Sevillanas (ritmo V): resuelto con la regla de los círculos rojos (23/12/2026).
 - [x] Modo "Ahora tú": **descartado** por Jordan (22/12/2026).
 - [x] **Cuentas de alumno, paso 1 (hecho; 22/12/2026)**: ver «Cuentas de alumno» arriba. Jordan hizo (1) y (2) el 22/12/2026; Google probado en su iPhone, funciona, y dio el OK. También funciona dentro de la app **guardada** en la pantalla de inicio del iPhone (probado por Jordan). Lo que hizo falta: (1) activar Google y Email/contraseña en
   Firebase Authentication y añadir los dominios autorizados; (2) publicar `firestore.rules`; (3) OK de Jordan con Google en su iPhone (la ventana de Google
-  no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Paso 2 («Mi progreso», 23/12/2026) hecho,
-  en prueba. Después: que Jordan pueda ver qué ritmos se practican más (hoy solo ficha por ficha en Firestore), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
+  no se pudo probar aquí: red bloqueada); (4) `ACCOUNTS_LIVE = true` en `account.ts`. Paso 2 («Mi progreso», 23/12/2026) hecho. Después: que Jordan pueda ver qué ritmos se practican más (hoy solo ficha por ficha en Firestore), paso 3 (medallas y niveles) y rutinas guiadas. Google Play exige además una página web para borrar la cuenta.
 - [ ] Plan de marketing y textos de la campaña.
 - [x] Versión en inglés de la app y de las páginas legales (noviembre 2026). Falta: que alguien nativo revise los textos
   y que el abogado revise las páginas legales en inglés.

@@ -11,7 +11,7 @@ import {
 } from 'firebase/auth';
 import { connectFirestoreEmulator, deleteDoc, doc, getDocFromServer, setDoc } from 'firebase/firestore';
 import { app, db } from './firebase';
-import { isTestSite } from './testSite';
+import { applyTestPro, isTestSite } from './testSite';
 import { L, getLang } from '../i18n';
 import { clearPractice, mergeOwnDays, setOtherDays, type Days } from './practice';
 import { clearProgress, mergeOwnProgress, setOtherProgress } from './progress';
@@ -347,6 +347,7 @@ export async function signOutAccount() {
   clearProgress();
   if (store.get(PRO_FROM_KEY) === 'account') {
     ['hispanapp_pro', 'hispanapp_pro_code', PRO_FROM_KEY].forEach(store.del);
+    applyTestPro();
   }
   handlers?.onPractice();
 }
