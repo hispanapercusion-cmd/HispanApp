@@ -57,7 +57,7 @@ service cloud.firestore {
     function validStudent(d) {
       return d.keys().hasOnly([
                'email', 'name', 'contact', 'role', 'level', 'profileUpdatedAt', 'proCode',
-               'devices', 'createdAt', 'updatedAt', 'consentVersion', 'consentAt'
+               'devices', 'progress', 'createdAt', 'updatedAt', 'consentVersion', 'consentAt'
              ])
           && d.email == request.auth.token.email
           && optString(d, 'name', 120)
@@ -70,7 +70,8 @@ service cloud.firestore {
           && optString(d, 'updatedAt', 40)
           && optString(d, 'consentVersion', 20)
           && optString(d, 'consentAt', 40)
-          && d.devices is map && d.devices.size() <= 100;
+          && d.devices is map && d.devices.size() <= 100
+          && (!('progress' in d) || (d.progress is map && d.progress.size() <= 100));
     }
     match /alumnos/{uid} {
       allow get, delete: if isOwner(uid);

@@ -32,14 +32,15 @@ import { VolumeMixer } from './components/VolumeMixer';
 import { verifyProCode, ProCheckResult } from './services/pro';
 import { Play, Pause, Lock, CheckCircle2, Maximize2, User, Menu, RotateCcw } from 'lucide-react';
 import { Hint } from './components/Hint';
+import { ProgressModal } from './components/ProgressModal';
+import { addRhythmPractice, createSpeedTracker, getProgress, type Progress } from './services/progress';
 import { StreakCelebration } from './components/StreakCelebration';
 import { saveLeadToFirestore } from './services/firebase';
 import { enableKeepAwake, disableKeepAwake, onKeepAwakeChange } from './services/keepAwake';
 import { loadSession, saveSession } from './services/session';
 import { addPracticeSeconds, getPracticeStats, PracticeStats } from './services/practice';
-import { ACCOUNTS_ENABLED, requestSync, setAccountHandlers, startAccount } from './services/account';
+import { ACCOUNTS_ENABLED, requestSync, setAccountHandlers, acceptProgressNotice, startAccount } from './services/account';
 import { AccountCard, AccountModal, AccountNotice, useAccount } from './components/AccountModal';
-import { PracticeStreak } from './components/PracticeStreak';
 
 // Llegada tras una compra:
 //  - Polar (actual): vuelve a /?compra, SIN la clave (la clave llega por email y se pega en la app).
@@ -173,23 +174,37 @@ export default function App() {
     saveSession({ rhythmId: PALMAS_METHOD[rhythmIndex].id, bpm, palmaTone, countMode, viewMode, countIn: countInEnabled, pattern: patternIndex, cajonPattern: cajonPatternIndex });
   }, [rhythmIndex, patternIndex, cajonPatternIndex, bpm, palmaTone, countMode, viewMode, countInEnabled]);
 
-  // Racha de práctica: se suma el tiempo que suena el ritmo (cada 10 s y al parar)
+  // Racha y «Mi progreso»: se suma el tiempo que suena cada ritmo (cada 10 s y al parar o cambiar de ritmo)
   const [practice, setPractice] = useState<PracticeStats>(() => getPracticeStats());
+  const [progress, setProgress] = useState<Progress>(() => getProgress());
+  const speedRef = useRef<ReturnType<typeof createSpeedTracker> | null>(null);
+  const practisedRhythmId = PALMAS_METHOD[rhythmIndex].id;
   useEffect(() => {
     if (!isPlaying) return;
     let last = Date.now();
+    const speed = createSpeedTracker(bpm, last);
+    speedRef.current = speed;
     const flush = () => {
       const now = Date.now();
-      setPractice(addPracticeSeconds((now - last) / 1000));
+      const seconds = (now - last) / 1000;
+      setPractice(addPracticeSeconds(seconds));
+      addRhythmPractice(practisedRhythmId, seconds, speed.best(now));
+      setProgress(getProgress());
       last = now;
     };
     const id = window.setInterval(flush, 10000);
     return () => {
       window.clearInterval(id);
       flush();
+      speedRef.current = null;
       requestSync();
     };
-  }, [isPlaying]);
+    // La velocidad se sigue aparte (efecto de abajo): cambiarla no corta el minuto
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying, practisedRhythmId]);
+  useEffect(() => {
+    speedRef.current?.change(bpm, Date.now());
+  }, [bpm]);
 
   // Cuenta de alumno (opcional): trae lo guardado en la nube y sube lo de este dispositivo
   const account = useAccount();
@@ -212,6 +227,12 @@ export default function App() {
       // Ignorar
     }
   };
+  const closeNotice = () => {
+    if (account.status === 'in') {
+      setShowAccountNotice(false);
+      acceptProgressNotice();
+    } else closeAccountNotice();
+  };
   const [restoredProfile, setRestoredProfile] = useState<UserProfile | null>(null);
   const activateProRef = useRef<(code: string) => Promise<ProCheckResult>>(null!);
   useEffect(() => {
@@ -219,6 +240,7 @@ export default function App() {
     setAccountHandlers({
       onPractice: () => {
         setPractice(getPracticeStats());
+        setProgress(getProgress());
         setIsPro(localStorage.getItem('hispanapp_pro') === 'true'); // al cerrar sesión se quita el PRO que vino de la cuenta
       },
       onProfile: (p) => {
@@ -1119,7 +1141,8 @@ export default function App() {
   const playedRef = useRef<boolean>(false);
   useEffect(() => {
     if (isPlaying) playedRef.current = true;
-    if (!ACCOUNTS_ENABLED || accountNoticeSeen || account.status !== 'out' || !isRegistered || playedRef.current) return;
+    const due = account.status === 'in' ? account.progressNotice : account.status === 'out' && !accountNoticeSeen && isRegistered;
+    if (!ACCOUNTS_ENABLED || !due || playedRef.current) return;
     if (showSplash || isAtrilMode || !consentOk || showInstallWelcome || windowOpen || isTourOpen || streakToast || isStreakOpen || menuOpen) return;
     try {
       if (localStorage.getItem('hispanapp_tour_done') !== 'true') return;
@@ -1128,7 +1151,7 @@ export default function App() {
     }
     const t = setTimeout(() => setShowAccountNotice(true), 1000);
     return () => clearTimeout(t);
-  }, [isPlaying, accountNoticeSeen, account.status, isRegistered, showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen, streakToast, isStreakOpen, menuOpen]);
+  }, [isPlaying, accountNoticeSeen, account.status, account.progressNotice, isRegistered, showSplash, isAtrilMode, consentOk, showInstallWelcome, windowOpen, isTourOpen, streakToast, isStreakOpen, menuOpen]);
 
   // Si se abre el Atril (por ejemplo al girar el móvil), cerrar el recorrido sin marcarlo como visto
   useEffect(() => {
@@ -1801,7 +1824,7 @@ export default function App() {
                     },
                     { key: 'vocab', icon: '📖', label: L('Vocabulario', 'Vocabulary'), run: () => setIsTheoryModalOpen(true) },
                     { key: 'comunidad', icon: '🤝', label: L('Comunidad', 'Community'), run: () => setIsCommunityModalOpen(true) },
-                    { key: 'racha', icon: '🔥', label: L('Mi racha', 'My streak'), run: () => setIsStreakOpen(true) },
+                    { key: 'progreso', icon: '📈', label: L('Mi progreso', 'My progress'), run: () => setIsStreakOpen(true) },
                     { key: 'tour', icon: '🧭', label: L('Ver el recorrido de la app', 'Take the app tour'), run: () => startTour() },
                   ].map((item, i) => (
                     <button
@@ -1865,20 +1888,11 @@ export default function App() {
         <StreakCelebration streak={practice.streak} todayDone={practice.todaySeconds >= 60} onClose={() => setStreakToast(false)} />
       )}
 
-      {/* MI RACHA (el contador completo, escondido en el menú) */}
+      {/* MI PROGRESO (racha, semana y ritmos; desde el menú) */}
       {isStreakOpen && (
-        <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setIsStreakOpen(false)}>
-          <div className="w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
-            <PracticeStreak stats={practice} />
-            {ACCOUNTS_ENABLED && <AccountCard onOpen={() => setIsAccountOpen(true)} />}
-            <button
-              onClick={() => setIsStreakOpen(false)}
-              className="w-full py-2.5 rounded-xl btn-3d text-white text-xs font-brand tracking-[0.18em] uppercase font-bold cursor-pointer"
-            >
-              {L('Cerrar', 'Close')}
-            </button>
-          </div>
-        </div>
+        <ProgressModal stats={practice} progress={progress} onClose={() => setIsStreakOpen(false)}>
+          {ACCOUNTS_ENABLED && <AccountCard onOpen={() => setIsAccountOpen(true)} />}
+        </ProgressModal>
       )}
 
       {/* MODALS */}
@@ -1951,10 +1965,13 @@ export default function App() {
 
       {showAccountNotice && !isAtrilMode && (
         <AccountNotice
-          onDismiss={closeAccountNotice}
-          onCreate={() => {
-            closeAccountNotice();
-            setIsAccountOpen(true);
+          kind={account.status === 'in' ? 'progress' : 'account'}
+          onDismiss={closeNotice}
+          onAccept={() => {
+            const isIn = account.status === 'in';
+            closeNotice();
+            if (isIn) setIsStreakOpen(true);
+            else setIsAccountOpen(true);
           }}
         />
       )}

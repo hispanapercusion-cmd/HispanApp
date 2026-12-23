@@ -78,6 +78,8 @@ export interface PracticeStats {
   todaySeconds: number;
   /** Minutos de los últimos 7 días, hoy incluido */
   weekMinutes: number;
+  /** Minutos de los 7 días anteriores a esos */
+  prevWeekMinutes: number;
   /** Últimos 7 días, del más antiguo a hoy */
   last7: { date: Date; done: boolean; isToday: boolean }[];
 }
@@ -97,7 +99,9 @@ export function getPracticeStats(now: Date = new Date()): PracticeStats {
     return { date, done: done(date), isToday: i === 6 };
   });
   const weekSeconds = last7.reduce((sum, d) => sum + (days[dayKey(d.date)] || 0), 0);
-  return { streak, todaySeconds: days[dayKey(now)] || 0, weekMinutes: Math.round(weekSeconds / 60), last7 };
+  let prevSeconds = 0;
+  for (let i = 7; i < 14; i++) prevSeconds += days[dayKey(addDays(now, -i))] || 0;
+  return { streak, todaySeconds: days[dayKey(now)] || 0, weekMinutes: Math.round(weekSeconds / 60), prevWeekMinutes: Math.round(prevSeconds / 60), last7 };
 }
 
 export function addPracticeSeconds(seconds: number, now: Date = new Date()): PracticeStats {
