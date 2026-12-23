@@ -323,7 +323,7 @@ export const PALMAS_METHOD: RhythmDefinition[] = [
     has12CountToggle: false,
     countsPhon: ['1', '2', '1', '2'],
     countsTrad: ['1', '2', '1', '2'],
-    clockAccents: [0, 1, 2, 3],
+    clockAccents: [0, 2], // el 1 de cada compás en rojo; el 2, blanco
     stepsPerBeat: 3, // 12 pasos de corchea
     steps: [
       'R', 'A', 'P', 'P', 'A', 'R',

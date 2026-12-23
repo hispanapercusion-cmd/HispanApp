@@ -311,7 +311,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
 - **Metrónomo de fondo** (botón "⏱️ Metrónomo", activo por defecto, se recuerda en `hispanapp_metronome`):
   `scheduleMetronome` en `engine.ts` suena en **cada número del reloj**: "tum" **grave en los círculos rojos** (`clockAccents`) y "tac" agudo en el resto. Regla única para
   todos los ritmos, pedida por Jordan el 23/12/2026 (antes había una lista aparte, `metroDownbeats`, ya quitada). Para cambiar dónde suena grave se cambia `clockAccents`, y
-  cambia también el círculo. Grave: I 12·3·6·8·10; II sus 5 pulsos (todos); III y IV 12 y 6; V los cuatro 1 y el 2 del último compás; VI 2 y 4; VII 1 y 3; VIII los 4 tiempos (todos).
+  cambia también el círculo. Grave: I 12·3·6·8·10; II sus 5 pulsos (todos); III y IV 12 y 6; V los cuatro 1 y el 2 del último compás; VI 2 y 4; VII 1 y 3; VIII el 1 de cada compás (el 2 va en blanco).
   El Soniquete del entrenador sigue la misma regla (grave en los flams).
 - **Dinámica de las palmas** (`ACCENT_GAIN` 1,3 / `NORMAL_GAIN` 0,7 en `engine.ts`): los acentos suenan bastante más
   fuertes que el resto para que se note el groove (las muestras llegan al 65 % de la escala: no saturan).
