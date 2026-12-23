@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 import { isTestSite } from './testSite';
+import { withArrival } from './arrival';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || ['AIzaSyDPNj_', 'EdwnPHr2CdWTHqeOpmwcGwT9LSVU'].join(''),
@@ -73,7 +74,7 @@ async function sendLead(data: LeadData, createdAt: string) {
     phone: data.phone || '',
     role: data.role || 'Percusionista 🥁',
     level: data.level || 'Principiante',
-    source: data.source || 'hispanapp_web',
+    source: withArrival(data.source || 'hispanapp_web'),
     consentVersion: data.consentVersion || '',
     marketingOptIn: data.marketingOptIn === true,
     analyticsOptIn: data.analyticsOptIn === true,
