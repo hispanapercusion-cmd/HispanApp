@@ -1,6 +1,7 @@
 import './storageFallback';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { Panel } from './components/Panel';
 import './index.css';
 import { flushPendingLeads } from './services/firebase';
 import { listenForInstallPrompt } from './services/install';
@@ -12,7 +13,9 @@ declare const __BUILD_TIME__: string;
 // El aviso de instalación puede llegar muy pronto: escucharlo antes de montar la app
 listenForInstallPrompt();
 
-createRoot(document.getElementById('root')!).render(<App />);
+// ?panel: panel privado de Jordan (los datos los protege firestore.rules, no la dirección)
+const root = createRoot(document.getElementById('root')!);
+root.render(new URLSearchParams(location.search).has('panel') ? <Panel /> : <App />);
 
 // Versión de prueba: franja fija para no confundirla con la app real
 if (isTestSite) {
