@@ -11,7 +11,7 @@ const KEEP_DAYS = 3650;
 
 export type Days = Record<string, number>;
 
-const dayKey = (d: Date) =>
+export const dayKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const addDays = (d: Date, n: number) => {

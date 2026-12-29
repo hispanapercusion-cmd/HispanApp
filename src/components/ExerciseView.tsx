@@ -139,7 +139,10 @@ export const ExerciseView: React.FC<{
   onClose: () => void;
   onStart: () => void;
   onPractice: (seconds: number, done: boolean) => void;
-}> = ({ id, engine, onBack, onClose, onStart, onPractice }) => {
+  /** Dentro de «Tu práctica de hoy»: barra con el tiempo que queda */
+  header?: React.ReactNode;
+  onPlayingChange?: (playing: boolean) => void;
+}> = ({ id, engine, onBack, onClose, onStart, onPractice, header, onPlayingChange }) => {
   const { L } = useLang();
   const info = id === 'resistencia' ? null : EXERCISE_BPM[id];
   const text = exerciseTexts(id, L);
@@ -242,6 +245,12 @@ export const ExerciseView: React.FC<{
     };
   }, [playing, stop]);
   useEffect(() => () => player.current?.pause(), []);
+  const playingChangeRef = useRef(onPlayingChange);
+  playingChangeRef.current = onPlayingChange;
+  useEffect(() => {
+    playingChangeRef.current?.(playing);
+    return () => playingChangeRef.current?.(false);
+  }, [playing]);
 
   const s = tick?.section;
   const letter = (h: Hand) => (h === 'D' ? L('D', 'R') : L('I', 'L'));
@@ -285,6 +294,7 @@ export const ExerciseView: React.FC<{
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
       <div role="dialog" aria-modal="true" aria-labelledby="exercise-title" data-testid="exercise-view" className="modal-panel rounded-3xl max-w-sm w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl text-white space-y-4">
+        {header}
         <div className="flex items-center gap-2">
           <button type="button" onClick={onBack} className="icon-btn btn-3d text-gray-300 hover:text-white cursor-pointer" aria-label={L('Volver', 'Back')} title={L('Volver', 'Back')}>
             <ChevronLeft className="w-5 h-5" />
