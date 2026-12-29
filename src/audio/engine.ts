@@ -2,7 +2,7 @@ import type { Mix, MixLayer } from '../services/mix';
 import { AudioSourceMode, PalmaTone, RhythmDefinition } from '../types';
 import { AGUDA_LENGTHS, PALMAS_URL, SAMPLE_RATE, SORDA_LENGTHS } from './palmasIndex';
 import { CAJON_BANKS, CAJON_SAMPLE_RATE } from './cajonIndex';
-import { VOZ_MIN_GAP, VOZ_SAMPLE_RATE, VOZ_SETS, type VozLang } from './vozIndex';
+import { VOZ_SAMPLE_RATE, VOZ_SETS, type VozLang } from './vozIndex';
 
 // Convierte un tramo de PCM 16 bits (little-endian) en un AudioBuffer
 function createAudioBufferFromPcm16(ctx: AudioContext, pcm: Int16Array, sampleRate = 44100): AudioBuffer {
@@ -152,7 +152,7 @@ export class FlamencoAudioEngine {
   private voiceEnabled: boolean = false;
   private voiceLang: VozLang = 'es';
   private voiceTraditional: boolean = false;
-  private voiceBuffers: Partial<Record<VozLang, AudioBuffer[][]>> = {};
+  private voiceBuffers: Partial<Record<VozLang, AudioBuffer[]>> = {};
   private voiceLoading: Partial<Record<VozLang, Promise<boolean>>> = {};
   private voiceNow: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private atStart: boolean = true;
@@ -445,13 +445,11 @@ export class FlamencoAudioEngine {
         if (!this.ctx) throw new Error('sin audio');
         const ctx = this.ctx;
         let offset = 0; // en muestras
-        this.voiceBuffers[lang] = set.banks.map((bank) =>
-          bank.lengths.map((len) => {
-            const view = new Int16Array(data, offset * 2, len);
-            offset += len;
-            return createAudioBufferFromPcm16(ctx, view, VOZ_SAMPLE_RATE);
-          })
-        );
+        this.voiceBuffers[lang] = set.lengths.map((len) => {
+          const view = new Int16Array(data, offset * 2, len);
+          offset += len;
+          return createAudioBufferFromPcm16(ctx, view, VOZ_SAMPLE_RATE);
+        });
         return true;
       })
       .catch((err) => {
@@ -709,7 +707,7 @@ export class FlamencoAudioEngine {
   }
 
   // Voz: dice cada número del reloj, con la vocal justo en el tiempo (la consonante, «s», «c», «t», entra un poco antes).
-  // Según el hueco hasta el número siguiente usa la versión normal, la corta o la muy corta.
+  // Según el hueco hasta el número siguiente usa la versión normal o una más corta.
   private scheduleVoice(stepIdx: number, time: number) {
     const buffers = this.voiceBuffers[this.voiceLang];
     if (!this.ctx || !this.voiceEnabled || !buffers) return;
@@ -717,18 +715,23 @@ export class FlamencoAudioEngine {
     if (stepIdx % spb !== 0) return;
     const labels = this.rhythm.has12CountToggle && this.voiceTraditional ? this.rhythm.countsTrad : this.rhythm.countsPhon;
     const beat = stepIdx / spb;
-    const n = Number(labels[beat]) - 1; // en los puntos «·» (Seguiriyas) no se dice nada
-    if (!buffers[0][n]) return;
+    if (labels[beat] === undefined || labels[beat] === '·') return; // en los puntos (Seguiriyas) no se dice nada
     let beats = 1;
     while (beats < labels.length && labels[(beat + beats) % labels.length] === '·') beats++;
     const gap = (beats * 60) / this.bpm;
-    const version = VOZ_MIN_GAP.findIndex((min) => gap >= min);
-    const lead = VOZ_SETS[this.voiceLang].banks[version].leads[n] / VOZ_SAMPLE_RATE;
+    const set = VOZ_SETS[this.voiceLang];
+    const clips = set.versions.find((v) => gap >= v.minGap)?.clips;
+    if (!clips) return;
+    const spoken = labels.filter((l) => l !== '·');
+    const position = labels.slice(0, beat).filter((l) => l !== '·').length;
+    const clip = clips[spoken.join('-')]?.[position] ?? clips['*']?.[Number(labels[beat]) - 1];
+    if (clip === undefined || !buffers[clip]) return;
+    const lead = set.leads[clip] / VOZ_SAMPLE_RATE;
     const ideal = time - lead;
     const start = Math.max(ideal, this.ctx.currentTime);
     this.stopVoice(start);
     const source = this.ctx.createBufferSource();
-    source.buffer = buffers[version][n];
+    source.buffer = buffers[clip];
     const gain = this.ctx.createGain();
     source.connect(gain);
     gain.connect(this.bus('voice'));

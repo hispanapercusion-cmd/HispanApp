@@ -1,32 +1,88 @@
-// Voz que cuenta los números del reloj (del 1 al 12), en español y en inglés. Es una voz sintética: Kokoro-82M
-// (licencia Apache 2.0, permite uso comercial), voces ef_dora (español) y af_heart (inglés).
-// PCM 16 bits, mono, 24 kHz (little-endian): tres versiones seguidas de los 12 números (normal, corta y muy corta).
-// `leads` = muestras desde el comienzo del archivo hasta la vocal: esa es la parte que tiene que caer en el tiempo.
+// Voz que cuenta los números del reloj.
+// - Español: voz humana contando a compás, grabación enviada por Jordan (29/12/2026), cortada palabra por palabra. Cada tipo de cuenta usa
+//   su propia vuelta grabada (2-1-2, 12-1-2, de 4 y de 3), para que conserve la entonación.
+// - Inglés: voz sintética Kokoro-82M (licencia Apache 2.0, permite uso comercial), voz af_heart.
+// PCM 16 bits, mono, 24 kHz (little-endian), un recorte detrás de otro.
 export const VOZ_SAMPLE_RATE = 24000;
-/** Segundos mínimos entre un número y el siguiente para usar cada versión (normal, corta, muy corta) */
-export const VOZ_MIN_GAP = [0.44, 0.3, 0];
 
 export type VozLang = 'es' | 'en';
 export interface VozSet {
   url: string;
-  banks: { lengths: number[]; leads: number[] }[];
+  /** Muestras de cada recorte */
+  lengths: number[];
+  /** Muestras desde el comienzo del recorte hasta la vocal: esa es la parte que tiene que caer en el tiempo */
+  leads: number[];
+  /**
+   * De la más larga a la más corta: se usa la primera cuyo `minGap` (segundos hasta el número siguiente) se cumple.
+   * `clips`: recorte de cada posición de la cuenta (la clave es la cuenta sin los puntos «·»). «*» = del 1 al 12, para cualquier cuenta.
+   */
+  versions: { minGap: number; clips: Record<string, number[]> }[];
 }
 
 export const VOZ_SETS: Record<VozLang, VozSet> = {
   es: {
     url: `${import.meta.env.BASE_URL}audio/voz-es.bin`,
-    banks: [
-      { lengths: [9360, 9840, 9840, 10800, 11520, 9000, 11880, 10320, 9360, 9720, 11021, 11520], leads: [480, 1080, 840, 1080, 830, 1320, 1320, 720, 720, 1320, 340, 960] },
-      { lengths: [7680, 8640, 6960, 8510, 8160, 5760, 8520, 8160, 8160, 6480, 8160, 8508], leads: [840, 960, 1080, 452, 1080, 600, 1320, 720, 480, 840, 600, 465] },
-      { lengths: [6657, 6240, 6480, 6115, 6740, 5760, 6853, 6212, 6270, 6480, 6013, 6099], leads: [692, 720, 1080, 363, 860, 600, 1107, 462, 376, 840, 307, 363] },
+    lengths: [9960, 7440, 9960, 10680, 11400, 10200, 9119, 11400, 10680, 11148, 11760, 7560, 10680, 8880, 12000, 9960, 11281, 9720, 6960, 11040, 9480, 11280, 10561, 10560, 7801, 11400, 12240, 6720, 6481, 12227, 12240, 6000, 6960, 12075, 12208, 6960, 12236, 12277, 9000, 5400, 7440, 7200, 7080, 6960, 6600, 7680, 6960, 7680, 8880, 4680, 8713, 8184, 6720, 6000, 6823, 5400, 7136, 6906, 7080, 6960, 6600, 7078, 5841, 6016, 6732, 4680, 7366, 7283, 6720, 6000],
+    leads: [1560, 1320, 1320, 1440, 1560, 1560, 1560, 1560, 840, 108, 1560, 600, 1560, 840, 1560, 1440, 1560, 1560, 1560, 1560, 120, 240, 1560, 960, 360, 1200, 1560, 1440, 840, 1187, 1560, 1560, 840, 1035, 1167, 1320, 1196, 1237, 1560, 240, 1560, 1320, 1560, 1560, 1560, 1560, 240, 480, 1440, 240, 1272, 743, 1440, 1560, 1182, 240, 1496, 1266, 1560, 1560, 1560, 1437, 201, 376, 1091, 240, 1075, 662, 1440, 1560],
+    versions: [
+      {
+        minGap: 0.44,
+        clips: {
+          '2-1-2-3-4-5-6-7-8-9-10-1': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+          '12-1-2-3-4-5-6-7-8-9-10-11': [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+          '1-2-3-4-1-2-3-4': [24, 25, 26, 27, 28, 29, 30, 31],
+          '1-2-3-1-2-3-1-2-3-1-2-3': [32, 33, 34, 35, 36, 37, 32, 33, 34, 35, 36, 37],
+          '1-2-3-4-5': [1, 2, 3, 4, 5],
+          '1-2-1-2': [32, 33, 35, 36],
+        },
+      },
+      {
+        minGap: 0.29,
+        clips: {
+          '2-1-2-3-4-5-6-7-8-9-10-1': [38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49],
+          '12-1-2-3-4-5-6-7-8-9-10-11': [50, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 51],
+          '1-2-3-4-1-2-3-4': [39, 40, 41, 52, 39, 40, 41, 53],
+          '1-2-3-1-2-3-1-2-3-1-2-3': [39, 40, 41, 39, 40, 41, 39, 40, 41, 39, 40, 41],
+          '1-2-3-4-5': [39, 40, 41, 42, 43],
+          '1-2-1-2': [39, 40, 39, 40],
+        },
+      },
+      {
+        minGap: 0,
+        clips: {
+          '2-1-2-3-4-5-6-7-8-9-10-1': [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65],
+          '12-1-2-3-4-5-6-7-8-9-10-11': [66, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 67],
+          '1-2-3-4-1-2-3-4': [55, 56, 57, 68, 55, 56, 57, 69],
+          '1-2-3-1-2-3-1-2-3-1-2-3': [55, 56, 57, 55, 56, 57, 55, 56, 57, 55, 56, 57],
+          '1-2-3-4-5': [55, 56, 57, 58, 59],
+          '1-2-1-2': [55, 56, 55, 56],
+        },
+      },
     ],
   },
   en: {
     url: `${import.meta.env.BASE_URL}audio/voz-en.bin`,
-    banks: [
-      { lengths: [7200, 8160, 9360, 8760, 9360, 8760, 9000, 9120, 9600, 8640, 10560, 9840], leads: [720, 1320, 1320, 1320, 600, 1320, 1320, 480, 360, 1320, 480, 1320] },
-      { lengths: [6000, 6960, 7200, 7200, 6960, 7680, 7440, 6960, 7200, 6720, 7200, 7920], leads: [360, 1320, 1080, 1200, 360, 840, 1320, 360, 480, 960, 480, 1320] },
-      { lengths: [6000, 6960, 6744, 6720, 6259, 6535, 6851, 6243, 6400, 6240, 6050, 6255], leads: [360, 1320, 1035, 940, 319, 604, 1240, 331, 532, 960, 402, 319] },
+    lengths: [7200, 8160, 9360, 8760, 9360, 8760, 9000, 9120, 9600, 8640, 10560, 9840, 6000, 6960, 7200, 7200, 6960, 7680, 7440, 6960, 7200, 6720, 7200, 7920, 6000, 6960, 6744, 6720, 6259, 6535, 6851, 6243, 6400, 6240, 6050, 6255],
+    leads: [720, 1320, 1320, 1320, 600, 1320, 1320, 480, 360, 1320, 480, 1320, 360, 1320, 1080, 1200, 360, 840, 1320, 360, 480, 960, 480, 1320, 360, 1320, 1035, 940, 319, 604, 1240, 331, 532, 960, 402, 319],
+    versions: [
+      {
+        minGap: 0.44,
+        clips: {
+          '*': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        },
+      },
+      {
+        minGap: 0.3,
+        clips: {
+          '*': [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+        },
+      },
+      {
+        minGap: 0,
+        clips: {
+          '*': [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35],
+        },
+      },
     ],
   },
 };
