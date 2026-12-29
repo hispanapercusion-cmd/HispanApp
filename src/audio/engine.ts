@@ -2,6 +2,8 @@ import type { Mix, MixLayer } from '../services/mix';
 import { AudioSourceMode, PalmaTone, RhythmDefinition } from '../types';
 import { AGUDA_LENGTHS, PALMAS_URL, SAMPLE_RATE, SORDA_LENGTHS } from './palmasIndex';
 import { CAJON_BANKS, CAJON_SAMPLE_RATE } from './cajonIndex';
+import { VOZ, VOZ_SAMPLE_RATE } from './vozIndex';
+import { renderCount, type RenderedCount } from './voiceStretch';
 
 // Convierte un tramo de PCM 16 bits (little-endian) en un AudioBuffer
 function createAudioBufferFromPcm16(ctx: AudioContext, pcm: Int16Array, sampleRate = 44100): AudioBuffer {
@@ -103,6 +105,11 @@ const RITMO_VII_STEP_TO_HIT_INDEX: Record<number, number> = {
   12: 5,  // Golpe 06 (t=7.11s) -> Compás 2, Tiempo 3 (negra remate final acentuada)
 };
 
+// Empalme entre un número y el siguiente (segundos)
+const VOICE_FADE = 0.008;
+// El 100 % de la voz es lo que antes era el 40 % (0,4²): más fuerte tapaba las palmas y el metrónomo
+const VOICE_MAX_GAIN = 0.16;
+
 export class FlamencoAudioEngine {
   private ctx: AudioContext | null = null;
   private timerId: number | null = null;
@@ -147,6 +154,14 @@ export class FlamencoAudioEngine {
   private cajonBuffers: Record<string, AudioBuffer[]> = {};
   private cajonLoading: Promise<boolean> | null = null;
   private lastCajonPick: Record<string, number> = {};
+  // Capa de voz: dice los números del reloj. Una sola voz a la vez: cada número corta el final del anterior.
+  private voiceEnabled: boolean = false;
+  private voiceTraditional: boolean = false;
+  private voiceData: Float32Array | null = null;
+  // La vuelta contada, ya adaptada a la velocidad actual (se rehace solo si cambia la velocidad o el ritmo)
+  private voiceTake: (RenderedCount & { key: string; buffer: AudioBuffer }) | null = null;
+  private voiceLoading: Promise<boolean> | null = null;
+  private voiceNow: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private atStart: boolean = true;
   private metronomeEnabled: boolean = true;
   private isCountingIn: boolean = false;
@@ -210,11 +225,12 @@ export class FlamencoAudioEngine {
 
   // Volumen de cada capa: palmas, cajón y metrónomo pasan por su propio control antes del limitador.
   // (la cuenta previa va directa a la salida: siempre se oye igual)
-  private mix: Mix = { palmas: 100, cajon: 100, metronome: 100 };
+  private mix: Mix = { palmas: 100, cajon: 100, metronome: 100, voice: 100 };
   private buses: Partial<Record<MixLayer, GainNode>> = {};
   // El oído no percibe el volumen en línea recta: al cuadrado, el 50 % suena a «la mitad»
   private mixGain(layer: MixLayer): number {
-    return (this.mix[layer] / 100) ** 2;
+    const level = (this.mix[layer] / 100) ** 2;
+    return layer === 'voice' ? level * VOICE_MAX_GAIN : level;
   }
   private bus(layer: MixLayer): AudioNode {
     let node = this.buses[layer];
@@ -406,6 +422,44 @@ export class FlamencoAudioEngine {
     if (enabled) void this.loadCajonSamples();
   }
 
+  /** Capa de voz que cuenta los números (al activarla por primera vez se descarga) */
+  public setVoiceEnabled(enabled: boolean) {
+    this.voiceEnabled = enabled;
+    if (enabled) void this.loadVoice();
+    else this.stopVoice();
+  }
+
+  /** Cuenta elegida («2, 1, 2» o «12, 1, 2»): la voz dice lo mismo que se ve en el reloj */
+  public setVoiceCount(traditional: boolean) {
+    this.voiceTraditional = traditional;
+    if (this.voiceEnabled) void this.loadVoice();
+  }
+
+  /** Descarga y prepara la voz. Devuelve true si quedó lista. */
+  public loadVoice(): Promise<boolean> {
+    if (this.voiceData) return Promise.resolve(true);
+    if (this.voiceLoading) return this.voiceLoading;
+    this.init();
+    const loading = fetch(VOZ.url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((data) => {
+        this.voiceData = Float32Array.from(new Int16Array(data), (v) => v / 32768);
+        return true;
+      })
+      .catch((err) => {
+        console.warn('No se pudo cargar la voz:', err);
+        return false;
+      })
+      .finally(() => {
+        this.voiceLoading = null;
+      });
+    this.voiceLoading = loading;
+    return loading;
+  }
+
   /** Descarga y prepara las muestras del cajón. Devuelve true si quedaron listas. */
   public loadCajonSamples(): Promise<boolean> {
     const ids = Object.keys(CAJON_BANKS);
@@ -522,6 +576,7 @@ export class FlamencoAudioEngine {
     this.runId++;
     this.isRunning = false;
     this.isCountingIn = false;
+    this.stopVoice();
 
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
@@ -593,6 +648,7 @@ export class FlamencoAudioEngine {
         // Schedule pattern step
         this.atStart = false;
         this.scheduleMetronome(this.currentStep, this.nextNoteTime);
+        this.scheduleVoice(this.currentStep, this.nextNoteTime);
         this.scheduleStepAudio(this.currentStep, this.nextNoteTime);
         this.scheduleContraAudio(this.currentStep, this.nextNoteTime);
         this.scheduleCajonAudio(this.currentStep, this.nextNoteTime);
@@ -635,6 +691,72 @@ export class FlamencoAudioEngine {
     if (label === undefined || label === '·') return;
     const strong = this.rhythm.clockAccents.includes(beat);
     this.synthesizeMetronomeTick(time, strong);
+  }
+
+  /** Corta la voz con un fundido corto (sin clic) a partir de `at` */
+  private stopVoice(at?: number) {
+    if (!this.voiceNow || !this.ctx) return;
+    const { source, gain } = this.voiceNow;
+    this.voiceNow = null;
+    const t = Math.max(at ?? 0, this.ctx.currentTime);
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(1, t);
+    gain.gain.linearRampToValueAtTime(0, t + VOICE_FADE);
+    source.stop(t + VOICE_FADE + 0.01);
+  }
+
+  /** La vuelta contada de este ritmo a la velocidad actual, de corrido (sin separar los números) */
+  private getVoiceTake(labels: string[]) {
+    const data = this.voiceData;
+    if (!this.ctx || !data) return null;
+    const count = labels.filter((l) => l !== '·').join('-');
+    const key = `${labels.join('')}|${this.bpm}`;
+    if (this.voiceTake?.key === key) return this.voiceTake;
+    // Tiempos que hay desde cada número hasta el siguiente (los puntos «·» de las Seguiriyas alargan el anterior)
+    const beats: number[] = [];
+    labels.forEach((l) => (l === '·' ? beats[beats.length - 1]++ : beats.push(1)));
+    const gaps = beats.map((b) => (b * 60 * VOZ_SAMPLE_RATE) / this.bpm);
+    const counts = VOZ.versions.find((v) => Math.min(...gaps) >= v.minGap * VOZ_SAMPLE_RATE)?.counts;
+    const words = counts?.[count];
+    if (!words) return null;
+    const segments = words.map((w) => ({ start: VOZ.words[w][0], vowel: VOZ.words[w][1], end: VOZ.words[w][2] }));
+    const render = renderCount(data, segments, gaps, VOZ_SAMPLE_RATE, VOZ.maxStretch);
+    // Se repite un poco del comienzo al final: ahí está la consonante del primer número de la vuelta siguiente
+    const length = render.samples.length;
+    const buffer = this.ctx.createBuffer(1, length + render.leads[0] + Math.round(VOZ_SAMPLE_RATE * 0.05), VOZ_SAMPLE_RATE);
+    const channel = buffer.getChannelData(0);
+    channel.set(render.samples);
+    channel.set(render.samples.subarray(0, buffer.length - length), length);
+    this.voiceTake = { ...render, key, buffer };
+    return this.voiceTake;
+  }
+
+  // Voz: cuenta los números del reloj, con la vocal justo en el tiempo. En cada número suena su trozo de la vuelta, que
+  // continúa exactamente donde acaba el anterior: por eso se oye ligada aunque se pueda pausar o cambiar la velocidad.
+  private scheduleVoice(stepIdx: number, time: number) {
+    if (!this.ctx || !this.voiceEnabled) return;
+    const spb = this.rhythm.stepsPerBeat || 1;
+    if (stepIdx % spb !== 0) return;
+    const labels = this.rhythm.has12CountToggle && this.voiceTraditional ? this.rhythm.countsTrad : this.rhythm.countsPhon;
+    const beat = stepIdx / spb;
+    if (labels[beat] === undefined || labels[beat] === '·') return; // en los puntos (Seguiriyas) no se dice nada
+    const take = this.getVoiceTake(labels);
+    if (!take) return;
+    const position = labels.slice(0, beat).filter((l) => l !== '·').length;
+    // Si venía sonando, sigue en el tiempo justo; si es el primer número, entra antes para que se oiga su consonante
+    const lead = this.voiceNow ? 0 : take.leads[position] / VOZ_SAMPLE_RATE;
+    const vowelAt = (take.cuts[position] + take.leads[position]) / VOZ_SAMPLE_RATE;
+    const start = Math.max(time - lead, this.ctx.currentTime);
+    this.stopVoice(start);
+    const source = this.ctx.createBufferSource();
+    source.buffer = take.buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(1, start + VOICE_FADE);
+    source.connect(gain);
+    gain.connect(this.bus('voice'));
+    source.start(start, Math.max(0, vowelAt + start - time)); // si ya no da tiempo, se salta el comienzo para no llegar tarde
+    this.voiceNow = { source, gain };
   }
 
   private synthesizeMetronomeTick(time: number, strong: boolean, dest?: AudioNode) {

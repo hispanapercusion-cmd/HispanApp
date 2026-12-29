@@ -1,10 +1,10 @@
 // Volumen de cada capa de sonido (0 a 100). Se recuerda en este dispositivo. 100 = la mezcla original.
-export type MixLayer = 'palmas' | 'cajon' | 'metronome';
+export type MixLayer = 'palmas' | 'cajon' | 'metronome' | 'voice';
 export type Mix = Record<MixLayer, number>;
 
 const KEY = 'hispanapp_mix';
 export const MIX_MIN = 10; // para silenciar del todo está el botón de cada capa
-const DEFAULT_MIX: Mix = { palmas: 100, cajon: 100, metronome: 100 };
+const DEFAULT_MIX: Mix = { palmas: 100, cajon: 100, metronome: 100, voice: 100 };
 
 export function loadMix(): Mix {
   const mix = { ...DEFAULT_MIX };

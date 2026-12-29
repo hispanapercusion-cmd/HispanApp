@@ -283,7 +283,7 @@ export default function App() {
     setMetronomeOn(next);
     engineRef.current?.setMetronomeEnabled(next);
     // Siempre queda al menos una capa sonando: si se apaga el metrónomo, vuelven las palmas
-    if (!next && !palmasOn && !cajonActive) {
+    if (!next && !palmasOn && !cajonActive && !voiceOn) {
       setPalmasOn(true);
       engineRef.current?.setPalmasEnabled(true);
       savePalmas(true);
@@ -343,7 +343,7 @@ export default function App() {
       // Ignorar
     }
     // Siempre queda al menos una capa sonando
-    if (!next && !palmasOn && !metronomeOn) {
+    if (!next && !palmasOn && !metronomeOn && !voiceOn) {
       setPalmasOn(true);
       engineRef.current?.setPalmasEnabled(true);
       savePalmas(true);
@@ -354,6 +354,40 @@ export default function App() {
       const ok = (await engineRef.current?.loadCajonSamples()) ?? false;
       setCajonLoading(false);
       if (!ok) setCajonError(true);
+    }
+  };
+  // Capa de voz: cuenta los números del reloj. Apagada por defecto, se recuerda.
+  const [voiceOn, setVoiceOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hispanapp_voice') === 'on';
+    } catch {
+      return false;
+    }
+  });
+  const [voiceLoading, setVoiceLoading] = useState(false);
+  const [voiceError, setVoiceError] = useState(false);
+  const toggleVoice = async () => {
+    const next = !voiceOn;
+    setVoiceOn(next);
+    engineRef.current?.setVoiceEnabled(next);
+    track('toggle_voice', { on: next });
+    try {
+      localStorage.setItem('hispanapp_voice', next ? 'on' : 'off');
+    } catch {
+      // Ignorar
+    }
+    setVoiceError(false);
+    // Siempre queda al menos una capa sonando
+    if (!next && !palmasOn && !metronomeOn && !cajonActive) {
+      setPalmasOn(true);
+      engineRef.current?.setPalmasEnabled(true);
+      savePalmas(true);
+    }
+    if (next) {
+      setVoiceLoading(true);
+      const ok = (await engineRef.current?.loadVoice()) ?? false;
+      setVoiceLoading(false);
+      if (!ok) setVoiceError(true);
     }
   };
   const [menuOpen, setMenuOpen] = useState(false);
@@ -577,6 +611,11 @@ export default function App() {
     };
   }, []);
 
+  // La voz dice la misma cuenta que se ve en el reloj (siempre en castellano, también con la app en inglés)
+  useEffect(() => {
+    engineRef.current?.setVoiceCount(countMode === 'traditional');
+  }, [countMode]);
+
   // Initialize engine once
   useEffect(() => {
     const engine = new FlamencoAudioEngine(currentRhythm, bpm);
@@ -586,6 +625,8 @@ export default function App() {
     engine.setMetronomeEnabled(metronomeOn);
     engine.setPalmasEnabled(palmasOn);
     engine.setCajonEnabled(cajonOn);
+    engine.setVoiceCount(countMode === 'traditional');
+    engine.setVoiceEnabled(voiceOn);
     (Object.keys(mix) as MixLayer[]).forEach((layer) => engine.setLayerVolume(layer, mix[layer]));
 
     engine.setCallbacks(
@@ -763,7 +804,7 @@ export default function App() {
     setCajonPatternIndex(0);
     const nextRhythm = PALMAS_METHOD[newRhythmIdx];
     // Si solo estaba sonando el cajón y el nuevo ritmo no tiene, vuelven las palmas (para que no quede en silencio)
-    if (!nextRhythm.cajon && cajonOn && !palmasOn && !metronomeOn) {
+    if (!nextRhythm.cajon && cajonOn && !palmasOn && !metronomeOn && !voiceOn) {
       setPalmasOn(true);
       engineRef.current?.setPalmasEnabled(true);
       savePalmas(true);
@@ -1393,7 +1434,7 @@ export default function App() {
                   engineRef.current?.setPalmasEnabled(next);
                   savePalmas(next);
                   // Siempre queda al menos una capa sonando
-                  if (!next && !metronomeOn && !cajonActive) {
+                  if (!next && !metronomeOn && !cajonActive && !voiceOn) {
                     setMetronomeOn(true);
                     engineRef.current?.setMetronomeEnabled(true);
                     try { localStorage.setItem('hispanapp_metronome', 'on'); } catch { /* Ignorar */ }
@@ -1443,6 +1484,25 @@ export default function App() {
                 <span className={`w-1.5 h-1.5 rounded-full ${metronomeOn ? 'bg-[#FF5533] shadow-[0_0_6px_rgba(255,85,51,0.9)]' : 'bg-gray-500'}`} />
                 <span>⏱️ {L('Metrónomo', 'Metronome')}</span>
               </button>
+
+              {/* Voz que dice los números del reloj */}
+              <button
+                onClick={toggleVoice}
+                aria-pressed={voiceOn}
+                data-testid="voice-toggle"
+                className={`col-span-2 sm:col-span-1 px-3 py-2 rounded-full text-[13px] font-medium transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                  voiceOn ? 'btn-3d text-white' : 'segmented text-gray-400 hover:text-white'
+                }`}
+                title={L('Voz: cuenta en voz alta los números del reloj', 'Voice: counts the clock numbers out loud')}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${voiceOn ? 'bg-[#FF5533] shadow-[0_0_6px_rgba(255,85,51,0.9)]' : 'bg-gray-500'}`} />
+                <span>🗣️ {L('Voz que cuenta', 'Counting voice')}{voiceLoading ? '…' : ''}</span>
+              </button>
+              {voiceError && (
+                <p className="col-span-2 text-[11.5px] text-amber-300 font-sans" role="alert">
+                  {L('No se pudo cargar la voz. Revisa tu conexión y vuelve a tocar el botón.', 'The voice could not be loaded. Check your connection and tap the button again.')}
+                </p>
+              )}
 
               {/* Selector Cuenta 2 vs 12 (para ritmos de 12 tiempos) */}
               {currentRhythm.has12CountToggle && (
@@ -1500,7 +1560,7 @@ export default function App() {
             </div>
               <VolumeMixer
                 mix={mix}
-                active={{ palmas: palmasOn, cajon: cajonActive, metronome: metronomeOn }}
+                active={{ palmas: palmasOn, cajon: cajonActive, metronome: metronomeOn, voice: voiceOn }}
                 onChange={handleMixChange}
               />
 
