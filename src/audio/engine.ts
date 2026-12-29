@@ -107,6 +107,8 @@ const RITMO_VII_STEP_TO_HIT_INDEX: Record<number, number> = {
 
 // Empalme entre un número y el siguiente (segundos)
 const VOICE_FADE = 0.008;
+// El 100 % de la voz es lo que antes era el 40 % (0,4²): más fuerte tapaba las palmas y el metrónomo
+const VOICE_MAX_GAIN = 0.16;
 
 export class FlamencoAudioEngine {
   private ctx: AudioContext | null = null;
@@ -228,7 +230,8 @@ export class FlamencoAudioEngine {
   private buses: Partial<Record<MixLayer, GainNode>> = {};
   // El oído no percibe el volumen en línea recta: al cuadrado, el 50 % suena a «la mitad»
   private mixGain(layer: MixLayer): number {
-    return (this.mix[layer] / 100) ** 2;
+    const level = (this.mix[layer] / 100) ** 2;
+    return layer === 'voice' ? level * VOICE_MAX_GAIN : level;
   }
   private bus(layer: MixLayer): AudioNode {
     let node = this.buses[layer];
