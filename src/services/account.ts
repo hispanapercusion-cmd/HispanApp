@@ -14,6 +14,7 @@ import { app, db } from './firebase';
 import { applyTestPro, isTestSite } from './testSite';
 import { L, getLang } from '../i18n';
 import { clearPractice, mergeOwnDays, setOtherDays, type Days } from './practice';
+import { clearDaily } from './daily';
 import { clearProgress, mergeOwnProgress, setOtherProgress } from './progress';
 import type { UserFlamencoLevel, UserFlamencoRole, UserProfile } from '../types';
 
@@ -345,6 +346,7 @@ export async function signOutAccount() {
   // La práctica ya está en la cuenta: se quita de aquí para que no pase a otra persona que entre en este dispositivo
   clearPractice();
   clearProgress();
+  clearDaily();
   if (store.get(PRO_FROM_KEY) === 'account') {
     ['hispanapp_pro', 'hispanapp_pro_code', PRO_FROM_KEY].forEach(store.del);
     applyTestPro();

@@ -34,6 +34,9 @@ import { Play, Pause, Lock, CheckCircle2, Maximize2, User, Menu, RotateCcw } fro
 import { Hint } from './components/Hint';
 import { ProgressModal } from './components/ProgressModal';
 import { addRhythmPractice, createSpeedTracker, getProgress, type Progress } from './services/progress';
+import { DailyBar, DailyCard, DailyDone } from './components/DailyPractice';
+import { ExerciseView } from './components/ExerciseView';
+import { applyFeeling, completeDaily, dailyPlan, isDoneToday, keepPlan, loadDaily, saveDaily, type DailyPlan, type DailyState } from './services/daily';
 import { StreakCelebration } from './components/StreakCelebration';
 import { PromoNotice } from './components/PromoNotice';
 import { saveLeadToFirestore } from './services/firebase';
@@ -245,6 +248,7 @@ export default function App() {
       onPractice: () => {
         setPractice(getPracticeStats());
         setProgress(getProgress());
+        setDaily(loadDaily());
         setIsPro(localStorage.getItem('hispanapp_pro') === 'true'); // al cerrar sesión se quita el PRO que vino de la cuenta
       },
       onProfile: (p) => {
@@ -524,14 +528,24 @@ export default function App() {
   const [isCommunityModalOpen, setIsCommunityModalOpen] = useState<boolean>(false);
   const [isTheoryModalOpen, setIsTheoryModalOpen] = useState<boolean>(false);
 
+  // «Tu práctica de hoy»: 3 pasos seguidos. `dailyOn` = en marcha (o en pausa); al dejarla se guarda por dónde iba
+  const [daily, setDaily] = useState<DailyState>(loadDaily);
+  const [dailyStarted, setDailyOn] = useState<boolean>(false);
+  const dailyOn = dailyStarted && !!daily.current;
+  const [dailyExercisePlaying, setDailyExercisePlaying] = useState<boolean>(false);
+  const [dailyDone, setDailyDone] = useState<DailyPlan | null>(null);
+  const dailyCycleRef = useRef<() => void>(() => {});
+  const plan = dailyPlan(daily, isPro, userProfile?.level, progress, dailyOn);
+  const dailyExercise = dailyOn ? plan.steps[plan.step].exercise : undefined;
+
   const trainerOpenRef = useRef(false);
-  trainerOpenRef.current = isTrainerOpen;
+  trainerOpenRef.current = isTrainerOpen || !!dailyExercise;
 
   // ¿Hay alguna ventana abierta encima de la app? (para no reaccionar a los atajos de teclado)
   const anyModalOpenRef = useRef(false);
   anyModalOpenRef.current =
     showSplash || isProModalOpen || isVideoModalOpen || isRegistrationModalOpen || isEditNameOpen ||
-    isFeedbackOpen || isTrainerOpen || isCommunityModalOpen || isTheoryModalOpen || isTourOpen || showInstallWelcome || showAccountNotice || showPromo;
+    isFeedbackOpen || isTrainerOpen || isCommunityModalOpen || isTheoryModalOpen || isTourOpen || showInstallWelcome || showAccountNotice || showPromo || !!dailyExercise || !!dailyDone;
 
   // Tap tempo state
   const tapTimesRef = useRef<number[]>([]);
@@ -638,6 +652,7 @@ export default function App() {
       },
       (newCycle) => {
         setCycleCount(newCycle);
+        if (newCycle > 1) dailyCycleRef.current();
         const cfg = trainerConfigRef.current;
         // Valores del entrenador dentro de límites sensatos (el alumno puede escribir cualquier número)
         const every = Math.max(1, Math.min(64, Math.round(cfg.everyCycles) || 4));
@@ -799,6 +814,7 @@ export default function App() {
       setIsProModalOpen(true);
       return;
     }
+    if (newRhythmIdx !== plan.rhythmIndex) setDailyOn(false); // cambió de ritmo a mano: la práctica de hoy queda para seguir después
     setRhythmIndex(newRhythmIdx);
     setPatternIndex(0); // al cambiar de ritmo se vuelve al patrón oficial
     setCajonPatternIndex(0);
@@ -903,6 +919,87 @@ export default function App() {
     setActiveStep(-1);
     setCanRestart(false);
   };
+
+  // --- «Tu práctica de hoy» ---
+  const updateDaily = (next: DailyState) => {
+    setDaily(next);
+    saveDaily(next);
+  };
+  const stopRhythm = () => {
+    if (isPlayingRef.current) togglePlay();
+    handleRestart();
+  };
+  /** Pone un paso en marcha (dentro del toque la primera vez; después el sonido ya está desbloqueado) */
+  const startDailyStep = (step: number, left: number) => {
+    const s = plan.steps[step];
+    updateDaily(keepPlan(daily, plan, step, left));
+    setDailyOn(true);
+    setTrainerConfig((c) => ({ ...c, enabled: false })); // la velocidad la lleva la práctica
+    if (s.exercise) {
+      engineRef.current?.unlockAudio();
+      stopRhythm();
+      return;
+    }
+    if (isPlayingRef.current && rhythmIndex === plan.rhythmIndex && dailyOn) {
+      updateBpm(s.bpm); // mismo ritmo sonando: sigue sin cortarse
+      return;
+    }
+    stopRhythm();
+    if (rhythmIndex !== plan.rhythmIndex) handleRhythmSelect(plan.rhythmIndex);
+    updateBpm(s.bpm);
+    engineRef.current?.unlockAudio();
+    enableKeepAwake();
+    engineRef.current?.start(countInEnabled);
+    setIsPlaying(true);
+    setCanRestart(false);
+  };
+  const beginDaily = () => {
+    track(plan.started ? 'daily_resume' : 'daily_start', { rhythm: plan.rhythmId, step: plan.step + 1 });
+    startDailyStep(plan.step, plan.left);
+  };
+  const nextDailyStep = () => {
+    if (plan.step < plan.steps.length - 1) {
+      startDailyStep(plan.step + 1, plan.steps[plan.step + 1].seconds);
+      return;
+    }
+    stopRhythm();
+    setIsAtrilMode(false);
+    updateDaily(completeDaily(daily, plan));
+    setDailyOn(false);
+    setDailyDone(plan);
+    track('daily_done', { rhythm: plan.rhythmId });
+  };
+  const leaveDaily = () => {
+    if (isPlaying) togglePlay();
+    setDailyOn(false);
+  };
+  // El tiempo del paso corre solo mientras suena
+  const dailyRunning = dailyOn && (dailyExercise ? dailyExercisePlaying : isPlaying);
+  useEffect(() => {
+    if (!dailyRunning) return;
+    let last = Date.now();
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const seconds = (now - last) / 1000;
+      last = now;
+      setDaily((d) => {
+        if (!d.current) return d;
+        const next = { ...d, current: { ...d.current, left: Math.max(0, d.current.left - seconds) } };
+        saveDaily(next);
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [dailyRunning]);
+  // Al acabarse el tiempo, los ejercicios pasan enseguida; los ritmos terminan la vuelta que está sonando
+  dailyCycleRef.current = () => {
+    if (dailyOn && !dailyExercise && plan.left <= 0) window.setTimeout(nextDailyStep, 0);
+  };
+  const dailyExerciseOver = !!dailyExercise && plan.started && plan.left <= 0;
+  useEffect(() => {
+    if (dailyExerciseOver) nextDailyStep();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dailyExerciseOver]);
 
   // Tap Tempo
   const handleTapTempo = () => {
@@ -1147,7 +1244,7 @@ export default function App() {
   // Primera vez: al terminar la bienvenida, lanzar el recorrido (si no hay otra ventana abierta)
   const windowOpen =
     isProModalOpen || isCommunityModalOpen || isTheoryModalOpen || isTrainerOpen || isVideoModalOpen ||
-    isEditNameOpen || isAccountOpen || isFeedbackOpen || isRegistrationModalOpen;
+    isEditNameOpen || isAccountOpen || isFeedbackOpen || isRegistrationModalOpen || !!dailyExercise || !!dailyDone;
   useEffect(() => {
     if (showSplash || isAtrilMode || !consentOk || showInstallWelcome || windowOpen) return;
     let done = false;
@@ -1334,6 +1431,13 @@ export default function App() {
 
       {/* CONTENIDO PRINCIPAL */}
       <main className="max-w-5xl w-full mx-auto px-3.5 pt-3.5 space-y-3.5 flex-1">
+        {/* TU PRÁCTICA DE HOY */}
+        {!isTourOpen &&
+          (dailyOn && !dailyExercise ? (
+            <DailyBar plan={plan} paused={!isPlaying} onSkip={nextDailyStep} onLeave={leaveDaily} />
+          ) : (
+            <DailyCard plan={plan} done={isDoneToday(daily)} onStart={beginDaily} />
+          ))}
         {/* 1. SELECTOR DE LOS 8 RITMOS EN EL ORDEN DEL LIBRO */}
         <section data-tour="ritmos" className="glass-card rounded-3xl p-3.5 sm:p-4 space-y-3">
           {/* Globito con el nombre del palo, sobre los botones I al VIII */}
@@ -1980,6 +2084,36 @@ export default function App() {
         <ProgressModal stats={practice} progress={progress} onClose={() => setIsStreakOpen(false)}>
           {ACCOUNTS_ENABLED && <AccountCard onOpen={() => setIsAccountOpen(true)} />}
         </ProgressModal>
+      )}
+
+      {dailyExercise && engineRef.current && (
+        <ExerciseView
+          key={`daily-${dailyExercise}`}
+          id={dailyExercise}
+          engine={engineRef.current}
+          header={<DailyBar plan={plan} paused={!dailyExercisePlaying} onSkip={nextDailyStep} />}
+          onPlayingChange={setDailyExercisePlaying}
+          onBack={leaveDaily}
+          onClose={leaveDaily}
+          onStart={() => track('start_exercise', { exercise: dailyExercise })}
+          onPractice={(seconds, done) => {
+            setPractice(addPracticeSeconds(seconds));
+            if (done) requestSync();
+          }}
+        />
+      )}
+      {dailyDone && (
+        <DailyDone
+          plan={dailyDone}
+          streak={practice.streak}
+          onClose={(feeling) => {
+            if (feeling) {
+              updateDaily(applyFeeling(daily, dailyDone, feeling));
+              track('daily_feeling', { rhythm: dailyDone.rhythmId, feeling });
+            }
+            setDailyDone(null);
+          }}
+        />
       )}
 
       {/* MODALS */}

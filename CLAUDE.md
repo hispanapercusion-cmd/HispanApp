@@ -289,7 +289,7 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
 - **Volumen por capa** (22/12/2026): en «Ajustes de sonido» hay un control de volumen para palmas, cajón y metrónomo (`VolumeMixer.tsx`,
   `src/services/mix.ts`, `hispanapp_mix`; de 10 a 100 %, 100 = mezcla original; solo salen las capas activas). En `engine.ts` cada capa sale por su
   `this.bus(capa)` y de ahí a `this.out()`; la cuenta previa va directa a `out()`. Un sonido nuevo de una capa se conecta a su `bus`.
-- **Voz que cuenta** (29/12/2026; en prueba): capa nueva en «Ajustes de sonido» (`hispanapp_voice`, apagada por defecto, con su volumen). Dice los números que se ven en el reloj, con la
+- **Voz que cuenta** (29/12/2026; en la app real, PR #76): capa nueva en «Ajustes de sonido» (`hispanapp_voice`, apagada por defecto, con su volumen). Dice los números que se ven en el reloj, con la
   cuenta elegida (2-1-2 o 12-1-2), **siempre en castellano, también en la app en inglés** (Jordan, 29/12); en Seguiriyas solo los 5 pulsos. **Voz humana** que mandó Jordan contando a compás. **La voz va ligada, no se corta palabra por
   palabra** (Jordan: «es música»): se guardan vueltas enteras de su 2.ª grabación (29/12, casi sin reverb): 2-1-2, 12-1-2, bulerías (2-1-2 rápida), tientos (lento de 4), tangos «un dos tres cua», fandangos (de 3), seguiriya y tanguillos; y `src/audio/voiceStretch.ts` estira o aprieta la vuelta completa a la
   velocidad elegida sin cambiar el tono, con cada vocal en su tiempo; en tempos muy lentos se alarga hasta 1,6 veces y luego queda silencio. En `engine.ts`, `getVoiceTake` prepara la vuelta y
@@ -297,6 +297,10 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   (`VOICE_MAX_GAIN` 0,16, pedido por Jordan: más fuerte tapaba todo).
   Archivo `public/audio/voz-es.bin` (2 MB), marcas en `src/audio/vozIndex.ts`. El audio original no
   está en el repo: lo guarda Jordan. Falta confirmar de quién es la voz y, si no es de Jordan, su permiso por escrito.
+- **Tu práctica de hoy** (29/12/2026; en prueba; `src/services/daily.ts`, `DailyPractice.tsx`, `hispanapp_daily`): tarjeta arriba de la pantalla principal con un botón. 10 minutos en 3 pasos que pasan
+  solos: calentar (3 min; en PRO, un ejercicio del entrenador que va rotando; gratis, el ritmo del día lento), el ritmo del día (5 min, 85 %) y un poco más rápido (2 min, 100 %). El tiempo corre solo mientras
+  suena y los cambios de velocidad esperan al final de la vuelta. El ritmo cambia al **completar** una (gratis: I y VI; PRO: los 8). Velocidad final: la ajustada con «¿Cómo te fue?» (fácil +5 %, bien +2 %,
+  difícil −5 %); si no hay, la máxima de «Mi progreso»; si no, según el nivel. Si se deja a medias o se cambia de ritmo, queda «Seguir» para ese día. Solo en el dispositivo (no va a la cuenta). Suma a la racha.
 - **Ícono del cajón** (24/11/2026): el emoji 🪘 se cambió por la imagen del cajón de Hispana (`public/cajon-emoji.png`, fondo transparente, 149×192) con el componente `CajonIcon`
   (botón «Cajón» de Ajustes de sonido, «Patrón de cajón» y el título de la partitura del cajón). El 🥁 del perfil y del rol «Percusionista» no se tocó.
 - **Pantalla más minimalista** (24/11/2026): los selectores «Patrón de palmas» y «Patrón de cajón» están dentro de «Ajustes de sonido» (plegado), al final, y se quitaron los textos que explicaban cada
