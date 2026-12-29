@@ -290,11 +290,12 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   `src/services/mix.ts`, `hispanapp_mix`; de 10 a 100 %, 100 = mezcla original; solo salen las capas activas). En `engine.ts` cada capa sale por su
   `this.bus(capa)` y de ahí a `this.out()`; la cuenta previa va directa a `out()`. Un sonido nuevo de una capa se conecta a su `bus`.
 - **Voz que cuenta** (29/12/2026; en prueba): capa nueva en «Ajustes de sonido» (`hispanapp_voice`, apagada por defecto, con su volumen). Dice los números que se ven en el reloj, con la
-  cuenta elegida (2-1-2 o 12-1-2) y en el idioma de la app; en Seguiriyas solo los 5 pulsos. **Español: voz humana** que mandó Jordan contando a compás (2-1-2, 12-1-2, 2-1-2 rápida, de 4
-  «un dos tres cua» y de 3), limpiada (graves, ruido, claridad, «s», compresión), cortada palabra por palabra e igualada de volumen; cada tipo de cuenta usa su propia vuelta. Hay 3 versiones según la
-  velocidad (de 0,44 s por número para arriba, de 0,29 s y más rápido). **Inglés: voz sintética** Kokoro-82M (Apache 2.0, `af_heart`). Archivos `public/audio/voz-es.bin` (1,2 MB) y `voz-en.bin`, índice en
-  `src/audio/vozIndex.ts` (`clips` por tipo de cuenta); `scheduleVoice` en `engine.ts` hace caer la vocal en el tiempo y cada número corta el final del anterior. Los cortes se marcaron con un
-  alineador automático (mms-300m forced aligner) y se comprobó con reconocimiento de voz que se entiende hasta 250 BPM. El audio original no está en el repo: lo guarda Jordan.
+  cuenta elegida (2-1-2 o 12-1-2) y en el idioma de la app; en Seguiriyas solo los 5 pulsos. **Español: voz humana** que mandó Jordan contando a compás. **La voz va ligada, no se corta palabra por
+  palabra** (Jordan: «es música»): se guardan las vueltas enteras (2-1-2, 12-1-2, 2-1-2 rápida, de 4 «un dos tres cua» y de 3) y `src/audio/voiceStretch.ts` estira o aprieta la vuelta completa a la
+  velocidad elegida sin cambiar el tono, con cada vocal en su tiempo; en tempos muy lentos se alarga hasta 1,6 veces y luego queda silencio. En `engine.ts`, `getVoiceTake` prepara la vuelta y
+  `scheduleVoice` toca en cada número el trozo que continúa al anterior. **Reverb quitada** con el modelo mel-band roformer *mono* de anvuew (la versión estéreo no le hace nada a un audio mono).
+  **Inglés: voz sintética** Kokoro-82M (Apache 2.0, `af_heart`), números sueltos. Archivos `public/audio/voz-es.bin` (1,4 MB) y `voz-en.bin`, marcas en `src/audio/vozIndex.ts`. El audio original no
+  está en el repo: lo guarda Jordan. Falta confirmar de quién es la voz y, si no es de Jordan, su permiso por escrito.
 - **Ícono del cajón** (24/11/2026): el emoji 🪘 se cambió por la imagen del cajón de Hispana (`public/cajon-emoji.png`, fondo transparente, 149×192) con el componente `CajonIcon`
   (botón «Cajón» de Ajustes de sonido, «Patrón de cajón» y el título de la partitura del cajón). El 🥁 del perfil y del rol «Percusionista» no se tocó.
 - **Pantalla más minimalista** (24/11/2026): los selectores «Patrón de palmas» y «Patrón de cajón» están dentro de «Ajustes de sonido» (plegado), al final, y se quitaron los textos que explicaban cada
