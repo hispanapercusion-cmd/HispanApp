@@ -611,10 +611,10 @@ export default function App() {
     };
   }, []);
 
-  // La voz habla en el idioma de la app y dice la misma cuenta que se ve en el reloj
+  // La voz dice la misma cuenta que se ve en el reloj (siempre en castellano, también con la app en inglés)
   useEffect(() => {
-    engineRef.current?.setVoiceCount(lang, countMode === 'traditional');
-  }, [lang, countMode]);
+    engineRef.current?.setVoiceCount(countMode === 'traditional');
+  }, [countMode]);
 
   // Initialize engine once
   useEffect(() => {
@@ -625,7 +625,7 @@ export default function App() {
     engine.setMetronomeEnabled(metronomeOn);
     engine.setPalmasEnabled(palmasOn);
     engine.setCajonEnabled(cajonOn);
-    engine.setVoiceCount(lang, countMode === 'traditional');
+    engine.setVoiceCount(countMode === 'traditional');
     engine.setVoiceEnabled(voiceOn);
     (Object.keys(mix) as MixLayer[]).forEach((layer) => engine.setLayerVolume(layer, mix[layer]));
 

@@ -290,12 +290,12 @@ Actualízalo cada vez que cambie algo importante (decisiones, servicios, fechas,
   `src/services/mix.ts`, `hispanapp_mix`; de 10 a 100 %, 100 = mezcla original; solo salen las capas activas). En `engine.ts` cada capa sale por su
   `this.bus(capa)` y de ahí a `this.out()`; la cuenta previa va directa a `out()`. Un sonido nuevo de una capa se conecta a su `bus`.
 - **Voz que cuenta** (29/12/2026; en prueba): capa nueva en «Ajustes de sonido» (`hispanapp_voice`, apagada por defecto, con su volumen). Dice los números que se ven en el reloj, con la
-  cuenta elegida (2-1-2 o 12-1-2) y en el idioma de la app; en Seguiriyas solo los 5 pulsos. **Español: voz humana** que mandó Jordan contando a compás. **La voz va ligada, no se corta palabra por
+  cuenta elegida (2-1-2 o 12-1-2), **siempre en castellano, también en la app en inglés** (Jordan, 29/12); en Seguiriyas solo los 5 pulsos. **Voz humana** que mandó Jordan contando a compás. **La voz va ligada, no se corta palabra por
   palabra** (Jordan: «es música»): se guardan vueltas enteras de su 2.ª grabación (29/12, casi sin reverb): 2-1-2, 12-1-2, bulerías (2-1-2 rápida), tientos (lento de 4), tangos «un dos tres cua», fandangos (de 3), seguiriya y tanguillos; y `src/audio/voiceStretch.ts` estira o aprieta la vuelta completa a la
   velocidad elegida sin cambiar el tono, con cada vocal en su tiempo; en tempos muy lentos se alarga hasta 1,6 veces y luego queda silencio. En `engine.ts`, `getVoiceTake` prepara la vuelta y
   `scheduleVoice` toca en cada número el trozo que continúa al anterior. El sonido es el que mejoró Jordan (`Cuentasflamencas-enhanced-v2.wav`), sin más filtros: solo se igualó el volumen entre vueltas. El 100 % de su volumen es lo que antes era el 40 %
   (`VOICE_MAX_GAIN` 0,16, pedido por Jordan: más fuerte tapaba todo).
-  **Inglés: voz sintética** Kokoro-82M (Apache 2.0, `af_heart`), números sueltos. Archivos `public/audio/voz-es.bin` (2 MB) y `voz-en.bin`, marcas en `src/audio/vozIndex.ts`. El audio original no
+  Archivo `public/audio/voz-es.bin` (2 MB), marcas en `src/audio/vozIndex.ts`. El audio original no
   está en el repo: lo guarda Jordan. Falta confirmar de quién es la voz y, si no es de Jordan, su permiso por escrito.
 - **Ícono del cajón** (24/11/2026): el emoji 🪘 se cambió por la imagen del cajón de Hispana (`public/cajon-emoji.png`, fondo transparente, 149×192) con el componente `CajonIcon`
   (botón «Cajón» de Ajustes de sonido, «Patrón de cajón» y el título de la partitura del cajón). El 🥁 del perfil y del rol «Percusionista» no se tocó.
