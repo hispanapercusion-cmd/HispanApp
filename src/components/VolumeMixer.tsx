@@ -10,13 +10,14 @@ interface Props {
   onChange: (layer: MixLayer, value: number) => void;
 }
 
-// Volumen de cada capa (palmas, cajón, metrónomo), dentro de «Ajustes de sonido»
+// Volumen de cada capa (palmas, cajón, metrónomo, voz), dentro de «Ajustes de sonido»
 export function VolumeMixer({ mix, active, onChange }: Props) {
   const { L } = useLang();
   const rows: { layer: MixLayer; icon: ReactNode; name: string }[] = [
     { layer: 'palmas', icon: '👏', name: L('Palmas', 'Claps') },
     { layer: 'cajon', icon: <CajonIcon />, name: L('Cajón', 'Cajón') },
     { layer: 'metronome', icon: '⏱️', name: L('Metrónomo', 'Metronome') },
+    { layer: 'voice', icon: '🗣️', name: L('Voz', 'Voice') },
   ];
   return (
     <div className="pt-3 sm:max-w-md" data-testid="volume-mixer">
